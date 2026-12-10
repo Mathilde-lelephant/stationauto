@@ -1,0 +1,17 @@
+{% extends "base.html" %}
+{% block title %}Sauter une semaine · {{ op.service_name }}{% endblock %}
+{% block body %}
+<section class="panel narrow">
+  <h1>Sauter la semaine</h1>
+  <p class="lead">Semaine du <b id="week">…</b> : rien ne sera payé.</p>
+  <form id="form" hidden>
+    <label for="resume">Reprendre à partir du
+      <span class="hint">La question reviendra la veille, le dimanche à 9h.</span></label>
+    <select id="resume" name="resume"></select>
+    <button type="submit" class="block">Sauter la semaine</button>
+  </form>
+  <p id="done" class="alert ok" role="status" hidden></p>
+  <p id="error" class="alert error" role="alert" hidden></p>
+</section>
+{% endblock %}
+{% block scripts %}<script src="/static/pause.js"></script>{% endblock %}

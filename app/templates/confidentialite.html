@@ -1,0 +1,119 @@
+{% extends "_doc.html" %}
+{% from "_macros.html" import plate, todo with context %}
+{% block title %}Confidentialité · {{ op.service_name }}{% endblock %}
+{% block toc %}
+<li><a href="#responsable">1. Responsable</a></li>
+<li><a href="#donnees">2. Données traitées</a></li>
+<li><a href="#finalites">3. Finalités et bases légales</a></li>
+<li><a href="#automatique">3 bis. Paiement automatique</a></li>
+<li><a href="#destinataires">4. Destinataires</a></li>
+<li><a href="#transferts">5. Transferts hors UE</a></li>
+<li><a href="#durees">6. Durées</a></li>
+<li><a href="#securite">7. Sécurité</a></li>
+<li><a href="#cookies">8. Cookies et stockage local</a></li>
+<li><a href="#droits">9. Vos droits</a></li>
+<li><a href="#mineurs">9 bis. Mineurs</a></li>
+<li><a href="#modif">10. Modifications</a></li>
+{% endblock %}
+{% block article %}
+<h1>Politique de confidentialité</h1>
+<p class="updated">Version du {{ op.terms_version[8:10] }}/{{ op.terms_version[5:7] }}/{{ op.terms_version[:4] }}</p>
+<p>Cette politique décrit les données personnelles traitées par {{ op.service_name }}, au sens du Règlement général sur la protection des données (RGPD). Elle tient compte de l'analyse d'impact relative à la protection des données menée le 10/12/2026. Une version illustrée se trouve sur la page <a href="/fonctionnement">Fonctionnement et données</a>.</p>
+
+<h2 id="responsable">1. Responsable du traitement</h2>
+<p>{{ todo(op.operator_name, "nom de l'éditeur") }}, joignable à {{ todo(op.operator_email, "adresse e-mail") }}. Coordonnées complètes dans les <a href="/mentions-legales">mentions légales</a>.</p>
+
+<h2 id="donnees">2. Données traitées</h2>
+<ul>
+  <li><b>Connexion :</b> votre identifiant (téléphone ou e-mail) et votre mot de passe PayByPhone, transmis à PayByPhone pour obtenir un jeton de connexion. <b>Le mot de passe n'est jamais conservé</b> : il est effacé de la mémoire dès la réponse de PayByPhone. L'identifiant n'est conservé que sous forme d'empreinte irréversible (HMAC-SHA256).</li>
+  <li><b>Jeton de connexion PayByPhone :</b> conservé chiffré, pour agir en votre nom. Il donne au Service le même accès que l'application PayByPhone : véhicules, moyens de paiement, historique de stationnement et achat de tickets. Le Service n'utilise que ce qui est décrit ici.</li>
+  <li><b>Paramètres de paiement :</b> plaque d'immatriculation, zone, tarif, identifiant interne du moyen de paiement, type de carte et 4 derniers chiffres. Le numéro complet de votre carte n'est jamais vu par le Service.</li>
+  <li><b>Localisation indirecte :</b> les zones où le tarif résident s'applique à votre véhicule indiquent votre quartier de résidence. À chaque vérification, le Service lit aussi la zone et les dates de vos tickets en cours ; il ne garde que les dates du ticket qu'il a payé.</li>
+  {% if op.billing_enabled %}<li><b>Abonnement :</b> votre adresse e-mail et votre carte bancaire sont saisies sur la page de paiement de Stripe ; le Service ne voit jamais votre carte. Il conserve les références client et abonnement Stripe, l'état de l'abonnement et ses dates (fin du mois offert, prochain prélèvement). Les factures sont établies et conservées par Stripe pour le compte de l'éditeur.</li>
+  <li><b>Mois offert :</b> une empreinte irréversible (HMAC-SHA256) de votre identifiant PayByPhone et de votre plaque, pour n'accorder l'essai qu'une fois.</li>{% endif %}
+  <li><b>Notifications :</b> l'adresse d'abonnement technique fournie par votre navigateur pour chaque appareil.</li>
+  <li><b>Fonctionnement :</b> état des semaines (question envoyée, payée, sautée…), dates de début et de fin des tickets, pause éventuelle, dernier message d'erreur, version et date d'acceptation des conditions d'utilisation.</li>
+  <li><b>Sécurité :</b> journal des connexions, déchiffrements et paiements, sans mot de passe ni jeton. L'adresse IP est utilisée en mémoire pour limiter les tentatives de connexion, sans être enregistrée.</li>
+</ul>
+<p>Le Service ne collecte ni nom, ni adresse postale, ni position GPS, et ne fait aucun profilage.</p>
+
+<h2 id="finalites">3. Finalités et bases légales</h2>
+<table>
+  <thead><tr><th scope="col">Finalité</th><th scope="col">Base légale</th></tr></thead>
+  <tbody>
+    <tr><td>Fournir le Service : connexion, questions, achat des tickets, notifications de confirmation et d'alerte</td><td>Exécution du contrat (art. 6.1.b RGPD)</td></tr>
+    <tr><td>Sécuriser le Service : limitation des tentatives, journal de sécurité, prévention des doubles paiements</td><td>Intérêt légitime à protéger les utilisateurs et le Service (art. 6.1.f)</td></tr>
+    <tr><td>Conserver la preuve de l'acceptation des conditions d'utilisation</td><td>Intérêt légitime (art. 6.1.f)</td></tr>
+    {% if op.billing_enabled %}<tr><td>Gérer l'abonnement : souscription, prélèvements, relances, résiliation</td><td>Exécution du contrat (art. 6.1.b)</td></tr>
+    <tr><td>Conserver les factures et pièces comptables</td><td>Obligation légale (art. 6.1.c ; article L123-22 du Code de commerce)</td></tr>
+    <tr><td>N'offrir la mois gratuit qu'une fois par personne</td><td>Intérêt légitime à prévenir les abus (art. 6.1.f)</td></tr>{% endif %}
+  </tbody>
+</table>
+<p>Aucune donnée n'est utilisée à des fins publicitaires, de prospection ou de revente.</p>
+
+<h2 id="automatique">3 bis. Paiement automatique</h2>
+<p>En mode automatique, si vous ne répondez pas à la question du dimanche, le ticket est payé le lundi matin sans autre intervention. C'est une décision automatisée qui a un effet financier pour vous (article 22 du RGPD). Elle est nécessaire à l'exécution du service que vous demandez, et entourée de garanties :</p>
+<ul>
+  <li>vous l'acceptez explicitement à l'inscription, par le mandat décrit dans les <a href="/cgu#mandat">conditions d'utilisation</a> ;</li>
+  <li>une question vous est posée avant chaque paiement, et vous pouvez répondre « Non » jusqu'au paiement ;</li>
+  <li>vous pouvez mettre le Service en pause ou sauter une semaine à tout moment ;</li>
+  <li>le mode sécurité maximale ne déclenche jamais de paiement sans votre action ;</li>
+  <li>vous pouvez contester un paiement en écrivant à l'adresse de contact.</li>
+</ul>
+
+<h2 id="destinataires">4. Destinataires et sous-traitants</h2>
+<ul>
+  <li><b>PayByPhone</b>, qui gère votre compte de stationnement et réalise les paiements, selon ses propres conditions et sa propre politique de confidentialité. Il agit comme responsable de traitement distinct.</li>
+  <li><b>Render Services, Inc.</b> (États-Unis), hébergeur du site ; serveurs situés à Francfort (Allemagne). Votre mot de passe PayByPhone transite par la mémoire de ces serveurs le temps de la connexion.</li>
+  <li><b>Neon, LLC</b>, groupe Databricks (États-Unis), base de données ; serveurs situés à Francfort (Allemagne).</li>
+  <li><b>GitHub, Inc.</b>, groupe Microsoft (États-Unis), exécution du programme de paiement, sur des serveurs situés aux États-Unis. Le jeton y est déchiffré le temps de chaque passage.</li>
+  <li><b>Le service de notification de votre navigateur</b> (Google, Apple, Mozilla ou Microsoft). Le contenu des messages est chiffré de bout en bout et illisible pour lui ; il voit seulement l'adresse d'abonnement de votre appareil et l'heure des envois.</li>
+</ul>
+{% if op.billing_enabled %}<p><b>Stripe Payments Europe, Limited</b> (Irlande) traite le paiement de l'abonnement. Pour les données de paiement et la lutte contre la fraude, Stripe agit comme responsable de traitement distinct, selon sa propre politique de confidentialité ; certaines données peuvent être traitées par Stripe, Inc. aux États-Unis.</p>{% endif %}
+<p>Personne d'autre n'a accès à vos données, sauf obligation légale.</p>
+
+<h2 id="transferts">5. Transferts hors de l'Union européenne</h2>
+<p>Le site et la base de données sont hébergés dans l'Union européenne (Francfort). <b>Le programme de paiement, lui, s'exécute aux États-Unis</b> : à chaque passage, votre jeton de connexion, votre plaque, votre zone et l'identifiant de votre moyen de paiement y sont traités. Les trois prestataires étant des sociétés américaines, un accès depuis les États-Unis aux autres données ne peut pas non plus être exclu.</p>
+<p>Ces transferts sont encadrés par les garanties prévues par le RGPD : le cadre de protection des données UE–États-Unis pour les sociétés qui y sont certifiées, et à défaut les clauses contractuelles types de la Commission européenne incluses dans leurs accords de traitement des données.</p>
+
+<h2 id="durees">6. Durées de conservation</h2>
+<ul>
+  <li>Mot de passe : jamais conservé.</li>
+  <li>Compte (empreinte de l'identifiant, jeton chiffré, paramètres de paiement, appareils) : jusqu'à la suppression du compte.</li>
+  <li>Historique des semaines : 12 mois, puis suppression automatique.</li>
+  <li>Journaux d'exécution du programme de paiement chez GitHub (identifiants internes, messages d'erreur, sans secret) : 1 jour.</li>
+  <li>Sauvegardes : après une suppression, une copie peut subsister dans l'historique de restauration de l'hébergeur de la base de données, le temps de sa fenêtre de restauration (quelques jours au plus), puis elle est écrasée.</li>
+  <li>Journal de sécurité : 12 mois, y compris après la suppression du compte, pour pouvoir traiter un éventuel litige ou abus. Il ne contient ni identifiant en clair, ni mot de passe, ni jeton.</li>
+  <li>Demande de paiement en attente (bouton « Payer ») : effacée dès son traitement, et au plus tard après 2 heures.</li>
+  <li>Cookie de session : 12 heures.</li>
+  {% if op.billing_enabled %}<li>Références et état de l'abonnement : jusqu'à la suppression du compte.</li>
+  <li>Factures : 10 ans à compter de la clôture de l'exercice, chez Stripe, au titre des obligations comptables, y compris après la suppression du compte.</li>
+  <li>Empreintes « mois offert déjà utilisé » : 3 ans, y compris après la suppression du compte.</li>{% endif %}
+</ul>
+
+<h2 id="securite">7. Sécurité</h2>
+<ul>
+  <li>HTTPS imposé (HSTS), politique de sécurité du contenu stricte, protection contre l'intégration du site dans d'autres pages.</li>
+  <li>Chiffrement du jeton (AES-256-GCM, une clé par compte, scellée par une clé publique X25519). Le site ne détient que la clé publique : seul le programme de paiement peut déchiffrer.</li>
+  <li>En mode sécurité maximale, une couche de chiffrement supplémentaire dont la clé n'existe que sur votre appareil.</li>
+  <li>Limitation des tentatives de connexion, liens de notification signés et limités dans le temps, journal de chaque déchiffrement.</li>
+</ul>
+<p>En cas de violation de données présentant un risque pour vous, l'éditeur la notifie à la CNIL dans les 72 heures et, si nécessaire, aux personnes concernées.</p>
+
+<h2 id="cookies">8. Cookies et stockage local</h2>
+<p>Le Service utilise un seul cookie, <code>sa_session</code>, strictement nécessaire pour rester connecté à votre espace (12 heures). Il n'utilise ni cookie publicitaire, ni outil de mesure d'audience : aucun consentement n'est donc demandé. En mode sécurité maximale, votre navigateur conserve aussi la clé de votre appareil dans son stockage local (IndexedDB). Elle n'est jamais envoyée en clair au Service.</p>
+
+<h2 id="droits">9. Vos droits</h2>
+<p>Vous disposez d'un droit d'accès, de rectification, d'effacement, de limitation, de portabilité et d'opposition aux traitements fondés sur l'intérêt légitime.</p>
+<ul>
+  <li>Depuis votre espace : <b>Télécharger mes données</b> (accès et portabilité) et <b>Supprimer mon compte et mes données</b> (effacement immédiat).</li>
+  <li>Par écrit : {{ todo(op.operator_email, "adresse e-mail") }}. Réponse sous un mois.</li>
+</ul>
+<p>Si vous estimez que vos droits ne sont pas respectés, vous pouvez adresser une réclamation à la CNIL (cnil.fr).</p>
+
+<h2 id="mineurs">9 bis. Mineurs</h2>
+<p>Le Service est réservé aux personnes majeures. Il ne collecte sciemment aucune donnée concernant un mineur.</p>
+
+<h2 id="modif">10. Modifications</h2>
+<p>Cette politique peut évoluer avec le Service. La date de la version en vigueur figure en haut de cette page ; en cas de changement important, vous en serez informé.</p>
+{% endblock %}

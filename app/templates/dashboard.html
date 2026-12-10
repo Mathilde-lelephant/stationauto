@@ -1,0 +1,144 @@
+{% extends "base.html" %}
+{% from "_macros.html" import plate, todo with context %}
+{% block title %}Mon espace · {{ op.service_name }}{% endblock %}
+{% block body %}
+{% set states = {"asked": "En attente", "reminded": "Non confirmée", "paying": "Paiement en cours",
+  "done": "Payée", "failed": "Échec", "skipped": "Sautée", "covered": "Déjà couverte", "no_sub": "Sans abonnement"} %}
+{% set plans = {"trialing": "Mois offert", "active": "Actif", "past_due": "Paiement en retard",
+  "canceled": "Résilié", "unpaid": "Impayé", "incomplete": "Incomplet", "none": "Aucun"} %}
+{% set jours = ["lundi", "mardi", "mercredi", "jeudi", "vendredi", "samedi", "dimanche"] %}
+<div id="dashboard" data-vapid="{{ vapid }}" data-mode="{{ u.mode }}">
+
+  <div class="dash-head">
+    {{ plate(u.plate) }}
+    {% if u.status == "reconnect" %}<span class="status alert-state">Reconnexion nécessaire</span>
+    {% elif billing_on and not serving %}<span class="status alert-state">Abonnement inactif</span>
+    {% elif u.status == "paused" %}<span class="status">En pause</span>
+    {% elif u.pause_until %}<span class="status">Reprise le {{ u.pause_until.strftime("%d/%m") }}</span>
+    {% else %}<span class="status active">Actif</span>{% endif %}
+    <span class="fine">Mode {{ "automatique" if u.mode == "auto" else "sécurité maximale" }}</span>
+  </div>
+
+  {% if billing_msg == "ok" %}<p class="alert ok" role="status">Abonnement enregistré. La confirmation peut prendre quelques secondes à s'afficher.</p>{% endif %}
+  {% if billing_on and not serving %}
+  <section class="panel plan-cta">
+    <h2>Activer l'abonnement</h2>
+    <p><b>{{ op.price_label }}</b>{% if trial_ok %}, <b>premier mois offert</b>{% endif %}. Sans engagement, résiliable à tout moment depuis cet espace. Les tickets restent payés à PayByPhone, au tarif de la Ville.</p>
+    <p class="fine">Tant que l'abonnement n'est pas actif, aucune question n'est envoyée et aucun ticket n'est payé.{% if trial_ok %} Ta carte est demandée dès maintenant ; le premier prélèvement a lieu à la fin du mois offert, et tu peux résilier avant.{% endif %}</p>
+    <button id="subscribe-plan" type="button">{% if trial_ok %}Commencer le mois offert{% else %}S'abonner{% endif %}</button>
+  </section>
+  {% endif %}
+  {% if u.last_error %}<p class="alert error" role="alert">{{ u.last_error }}</p>{% endif %}
+  {% if u.status == "reconnect" %}<p><a class="button" href="/?reconnect=1">Se reconnecter à PayByPhone</a></p>{% endif %}
+  <p id="nokey" class="alert warn" hidden>La clé de sécurité n'est pas sur cet appareil. Les confirmations ne fonctionnent que depuis l'appareil utilisé à l'inscription. Pour changer d'appareil, reconnecte-toi depuis celui-ci.</p>
+
+  <div class="dash">
+    <div>
+      <section class="panel now">
+        {% set w = current_week %}
+        <h2>Semaine du lundi {{ next_monday.strftime("%d/%m") }}</h2>
+        {% if billing_on and not serving and not (w and w.state == "done") %}
+          <p class="big">Aucun paiement prévu</p><p>Ton abonnement n'est pas actif : aucune question ne sera envoyée et aucun ticket ne sera payé.</p>
+        {% elif w and w.state == "done" %}
+          <p class="big">Ticket payé</p>
+          <p>Valable jusqu'au {{ jours[(w.ticket_end|paris).weekday()] }} {{ (w.ticket_end|paris).strftime("%d/%m à %Hh%M") }}{% if w.how == "default" %}, payé par défaut sans réponse de ta part{% endif %}.</p>
+        {% elif w and w.state == "covered" %}
+          <p class="big">Déjà couverte</p><p>Un ticket en cours couvre cette semaine : rien n'a été payé.</p>
+        {% elif w and w.state == "skipped" %}
+          <p class="big">Semaine sautée</p><p>Rien ne sera payé.</p>
+        {% elif w and w.state == "failed" %}
+          <p class="big">Le paiement a échoué</p><p>Vérifie dans l'app PayByPhone si un ticket a été pris, sinon paie-le à la main. Le service ne réessaie pas tout seul, pour éviter un double débit.</p>
+        {% elif w and w.state in ("asked", "reminded") %}
+          <p class="big">En attente de ta réponse</p>
+          <p>{% if u.mode == "auto" %}Sans réponse, le ticket sera payé lundi à {{ pay_hour }}h.{% else %}Rien ne sera payé sans ton appui sur « Payer » dans la notification.{% endif %}</p>
+        {% elif u.status != "active" or (u.pause_until and next_monday < u.pause_until) %}
+          <p class="big">Pas de paiement prévu</p><p>Le service est en pause pour cette semaine.</p>
+        {% else %}
+          <p class="big">Question dimanche à {{ ask_hour }}h</p>
+          <p>{% if u.mode == "auto" %}Sans réponse, paiement lundi à {{ pay_hour }}h.{% else %}Sans ta confirmation, rien n'est payé et tu reçois une alerte lundi à {{ pay_hour }}h.{% endif %}</p>
+        {% endif %}
+        <div class="actions">
+          <button id="test" class="secondary" type="button">Tester une notification</button>
+          {% if u.status == "paused" or u.pause_until %}<button id="resume" type="button">Reprendre les paiements</button>
+          {% else %}<button id="pause" class="secondary" type="button">Mettre en pause</button>{% endif %}
+        </div>
+        <p id="msg" class="alert ok" role="status" hidden></p>
+      </section>
+
+      <section class="panel">
+        <h2>Historique</h2>
+        {% if weeks %}
+        <table class="history">
+          <thead><tr><th scope="col">Semaine du</th><th scope="col">État</th><th scope="col">Fin du ticket</th></tr></thead>
+          <tbody>
+          {% for w in weeks %}<tr><td>{{ w.monday.strftime("%d/%m/%y") }}</td><td><span class="tag {{ w.state }}">{{ states.get(w.state, w.state) }}</span></td>
+          <td>{{ (w.ticket_end|paris).strftime("%d/%m, %Hh%M") if w.ticket_end else "" }}</td></tr>{% endfor %}
+          </tbody>
+        </table>
+        {% else %}<p class="fine">Aucune semaine pour l'instant. La première question arrivera dimanche à {{ ask_hour }}h.</p>{% endif %}
+      </section>
+    </div>
+
+    <div>
+      <section class="panel">
+        <h2>Réglages</h2>
+        <dl class="facts">
+          <dt>Tarif</dt><dd>{{ u.rate_name or "Résident" }}</dd>
+          <dt>Zone</dt><dd>
+            {% if u.other_locations|length > 1 %}
+            <label class="visually-hidden" for="zone">Zone</label>
+            <select id="zone">{% for z in u.other_locations %}<option value="{{ z.location_id }}" {% if z.location_id == u.location_id %}selected{% endif %}>{{ z.location_id }}</option>{% endfor %}</select>
+            {% else %}{{ u.location_id }}{% endif %}</dd>
+          <dt>Carte débitée</dt><dd>{{ u.card_label }}</dd>
+          <dt>Appareils notifiés</dt><dd>{{ devices }}</dd>
+        </dl>
+        <div class="actions">
+          {% if u.mode == "auto" %}<button id="subscribe" class="secondary" type="button">Notifier aussi cet appareil</button>{% endif %}
+          <a class="button secondary" href="/?reconnect=1">Changer de mode ou de carte</a>
+        </div>
+        <p class="fine after">Changer de mode ou de carte demande de te reconnecter à PayByPhone.</p>
+      </section>
+
+      {% if billing_on and u.stripe_customer_id %}
+      <section class="panel">
+        <h2>Abonnement</h2>
+        <dl class="facts">
+          <dt>Formule</dt><dd>{{ op.price_label }}</dd>
+          <dt>État</dt><dd>{{ plans.get(u.billing_status, u.billing_status) }}</dd>
+          {% if u.billing_status == "trialing" and u.trial_end %}<dt>Fin du mois offert</dt><dd>{{ (u.trial_end|paris).strftime("%d/%m/%Y") }}</dd>{% endif %}
+          {% if u.period_end and u.billing_status in ("active", "past_due") %}<dt>{{ "Fin de l'abonnement" if u.cancel_at_period_end else "Prochain prélèvement" }}</dt><dd>{{ (u.period_end|paris).strftime("%d/%m/%Y") }}</dd>{% endif %}
+        </dl>
+        {% if u.billing_status == "past_due" %}<p class="alert error">Le dernier prélèvement a échoué. Mets ta carte à jour pour éviter l'arrêt du service.</p>{% endif %}
+        <div class="actions"><button id="manage-plan" class="secondary" type="button">Gérer l'abonnement et les factures</button></div>
+        <p class="fine after">Changer de carte, télécharger tes factures ou résilier se fait sur la page sécurisée de Stripe.</p>
+      </section>
+      {% endif %}
+
+      <section class="panel">
+        <h2>Mes données</h2>
+        <p class="fine">Tout ce que le service conserve sur toi, sans exception.</p>
+        <ul class="data-list">
+          <li><span>Identifiant PayByPhone</span><span>Non conservé (empreinte {{ u.login_hash[:8] }}…)</span></li>
+          <li><span>Mot de passe</span><span>Jamais conservé</span></li>
+          <li><span>Jeton de connexion</span><span>Chiffré ({{ u.token_ciphertext|length }} octets){% if u.device_layer %}, verrouillé par ton appareil{% endif %}</span></li>
+          <li><span>Plaque, zone, tarif</span><span>{{ u.plate }}, {{ u.location_id }}, {{ u.rate_name or "Résident" }}</span></li>
+          <li><span>Carte</span><span>{{ u.card_label }}</span></li>
+          <li><span>Appareils (notifications)</span><span>{{ devices }}</span></li>
+          <li><span>Semaines enregistrées</span><span>{{ week_count }}</span></li>
+          <li><span>Événements du journal de sécurité</span><span>{{ audit_count }}</span></li>
+          {% if billing_on %}<li><span>Abonnement</span><span>{{ plans.get(u.billing_status, u.billing_status) }}{% if u.stripe_customer_id %}, référence client Stripe{% endif %}</span></li>{% endif %}
+          <li><span>Inscrit le</span><span>{{ (u.created_at|paris).strftime("%d/%m/%Y") }}</span></li>
+        </ul>
+        <div class="actions">
+          <a class="button secondary" href="/api/account/export" download>Télécharger mes données</a>
+          <button id="logout" class="secondary" type="button">Se déconnecter</button>
+        </div>
+        <div class="actions">
+          <button id="delete" class="danger" type="button">Supprimer mon compte et mes données</button>
+        </div>
+        <p class="fine after">La suppression est immédiate et définitive. Seul le journal de sécurité, sans secret, est gardé 12 mois ; une copie peut subsister quelques jours au plus dans les sauvegardes de l'hébergeur. Détails dans la <a href="/confidentialite">politique de confidentialité</a>.</p>
+      </section>
+    </div>
+  </div>
+</div>
+{% endblock %}

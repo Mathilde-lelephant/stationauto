@@ -1,0 +1,137 @@
+{% extends "_doc.html" %}
+{% from "_macros.html" import plate, todo with context %}
+{% block title %}Conditions générales · {{ op.service_name }}{% endblock %}
+{% block toc %}
+<li><a href="#objet">1. Objet</a></li>
+<li><a href="#editeur">2. Éditeur</a></li>
+<li><a href="#independance">3. Indépendance</a></li>
+<li><a href="#acces">4. Conditions d'accès</a></li>
+<li><a href="#mandat">5. Mandat</a></li>
+<li><a href="#fonctionnement">6. Fonctionnement</a></li>
+<li><a href="#utilisateur">7. Vos engagements</a></li>
+<li><a href="#responsabilite">8. Responsabilité</a></li>
+<li><a href="#prix">9. Prix, essai et paiement</a></li>
+<li><a href="#duree">9 bis. Durée et résiliation</a></li>
+<li><a href="#retractation">9 ter. Droit de rétractation</a></li>
+<li><a href="#conformite">9 quater. Garantie de conformité</a></li>
+<li><a href="#donnees">10. Données personnelles</a></li>
+<li><a href="#fin">11. Suspension et fin</a></li>
+<li><a href="#pi">12. Propriété intellectuelle</a></li>
+<li><a href="#modif">13. Modifications</a></li>
+<li><a href="#droit">14. Droit applicable et litiges</a></li>
+<li><a href="#formulaire">Annexe : formulaire de rétractation</a></li>
+{% endblock %}
+{% block article %}
+<h1>Conditions générales d'utilisation et de vente</h1>
+<p class="updated">Version du {{ op.terms_version[8:10] }}/{{ op.terms_version[5:7] }}/{{ op.terms_version[:4] }}</p>
+
+<h2 id="objet">1. Objet</h2>
+<p>{{ op.service_name }} (le « Service ») permet de payer automatiquement, chaque semaine, le ticket de stationnement résident à Paris depuis votre propre compte PayByPhone, après confirmation de votre part ou, selon le mode choisi, par défaut. Les présentes conditions encadrent son utilisation{% if op.billing_enabled %} et l'abonnement payant qui y donne accès{% endif %}. Activer le Service vaut acceptation de ces conditions.</p>
+
+<h2 id="editeur">2. Éditeur</h2>
+<p>Le Service est édité et vendu par {{ todo(op.operator_name, "nom de l'éditeur") }}{% if op.operator_status %}, {{ op.operator_status }}{% endif %}{% if op.operator_siren %}, SIREN {{ op.operator_siren }}{% endif %}. Coordonnées complètes dans les <a href="/mentions-legales">mentions légales</a>. Contact : {{ todo(op.operator_email, "adresse e-mail") }}.</p>
+
+<h2 id="independance">3. Indépendance vis-à-vis de PayByPhone et de la Ville de Paris</h2>
+<p>Le Service est indépendant. Il n'est ni affilié à PayByPhone ni à la Ville de Paris, ni approuvé par eux. « PayByPhone » est une marque de son propriétaire, citée uniquement pour désigner le service compatible. Votre compte, vos tickets et vos paiements restent régis par les conditions de PayByPhone, que vous avez acceptées directement auprès de lui.</p>
+
+<h2 id="acces">4. Conditions d'accès</h2>
+<ul>
+  <li>Être majeur, ou disposer de l'accord de votre représentant légal.</li>
+  <li>Disposer d'un compte PayByPhone avec le véhicule concerné et une carte bancaire enregistrés, et d'un droit de stationnement résident valide, associé à PayByPhone.</li>
+  <li>N'utiliser que votre propre compte, ou un compte dont le titulaire vous a donné son accord.</li>
+  <li>Autoriser les notifications sur au moins un appareil : les questions et les alertes passent par elles.</li>
+</ul>
+
+<h2 id="mandat">5. Mandat</h2>
+<p>En activant le Service, vous l'autorisez à agir en votre nom auprès de PayByPhone pour :</p>
+<ul>
+  <li>consulter vos véhicules, vos moyens de paiement, les tarifs disponibles et vos tickets en cours ;</li>
+  <li>acheter, chaque semaine, un ticket au tarif résident pour le véhicule, la zone et la carte affichés dans votre espace :
+    <ul>
+      <li>en <b>mode automatique</b>, lorsque vous appuyez sur « Payer », ou à défaut de réponse le lundi à {{ pay_hour }}h ;</li>
+      <li>en <b>mode sécurité maximale</b>, uniquement lorsque vous appuyez sur « Payer ».</li>
+    </ul>
+  </li>
+</ul>
+<p>En mode automatique, le paiement par défaut est une décision automatisée prise en exécution de ce mandat ; ses garanties sont décrites dans la <a href="/confidentialite#automatique">politique de confidentialité</a>. Les tickets sont achetés par vous, depuis votre compte, au prix fixé par la Ville de Paris et PayByPhone. Le Service n'encaisse pas leur prix. Ce mandat prend fin dès que vous mettez le Service en pause (pour la période concernée) ou supprimez votre compte.</p>
+
+<h2 id="fonctionnement">6. Fonctionnement</h2>
+<ul>
+  <li>Chaque dimanche à partir de {{ ask_hour }}h, si aucun ticket ne couvre la semaine suivante jusqu'au samedi 20h, une notification vous demande de confirmer le paiement.</li>
+  <li>« Non » saute la semaine. Vous pouvez aussi mettre le Service en pause depuis votre espace. Aucun ticket n'est acheté pendant une pause ; un ticket déjà acheté n'est pas annulé.</li>
+  <li>Après chaque paiement, une notification indique la date de fin du ticket. En cas d'échec, une alerte vous en informe. Pour éviter un double débit, le Service ne retente pas un paiement échoué.</li>
+  <li>Le fonctionnement technique et la liste des données traitées sont décrits sur la page <a href="/fonctionnement">Fonctionnement et données</a>.</li>
+</ul>
+
+<h2 id="utilisateur">7. Vos engagements</h2>
+<ul>
+  <li>Vérifier dans l'application PayByPhone qu'un ticket valide couvre votre stationnement : <b>seul ce ticket fait foi</b> lors d'un contrôle.</li>
+  <li>Disposer du droit au tarif résident et le maintenir à jour. PayByPhone ne vérifie pas toujours ce droit au moment de l'achat ; un tarif utilisé sans y avoir droit peut entraîner un forfait post-stationnement.</li>
+  <li>Vérifier que la zone affichée correspond à l'endroit où vous stationnez.</li>
+  <li>Déplacer votre véhicule au moins tous les 7 jours : un ticket ne vous autorise pas à occuper le même emplacement plus longtemps (stationnement abusif, article R417-12 du Code de la route).</li>
+  <li>Payer vous-même votre stationnement dans l'application PayByPhone dès qu'une alerte vous signale un échec, ou tant qu'aucun ticket n'est en cours.</li>
+  <li>Garder vos identifiants PayByPhone confidentiels et ne pas perturber le Service ni tenter d'y accéder de manière non autorisée.</li>
+</ul>
+
+<h2 id="responsabilite">8. Disponibilité et responsabilité</h2>
+<p>Le Service est fourni avec une <b>obligation de moyens</b> : il fait ses meilleurs efforts pour acheter vos tickets et vous prévenir en cas d'échec, sans garantir le résultat. Il dépend du fonctionnement de PayByPhone, qui peut évoluer ou bloquer le Service à tout moment, ainsi que de ses hébergeurs et des services de notification de votre appareil.</p>
+<p>Un paiement peut notamment échouer si votre connexion PayByPhone a expiré, si votre carte est refusée ou demande une validation bancaire, si votre droit résident a pris fin, ou si PayByPhone ou le Service sont indisponibles. Dans ces cas, vous restez responsable du paiement de votre stationnement.</p>
+<p>Si le Service ne fonctionne pas pendant une période d'abonnement payée, par exemple parce que PayByPhone en bloque l'accès, vous pouvez demander le remboursement de cette période au prorata.</p>
+<p>Dans les limites permises par la loi, l'éditeur ne peut être tenu responsable des forfaits post-stationnement, amendes, frais de fourrière ou d'enlèvement résultant d'un défaut de paiement que vous n'avez pas régularisé après avoir été prévenu, ni des conséquences d'informations inexactes de votre part. Cette limitation ne s'applique pas en cas de faute lourde ou intentionnelle de l'éditeur, ni aux droits que la loi vous garantit en tant que consommateur.</p>
+
+<h2 id="prix">9. Prix, essai et paiement</h2>
+{% if op.billing_enabled %}
+<ul>
+  <li><b>Prix :</b> {{ op.price_amount }} par mois et par véhicule, toutes taxes comprises{% if op.vat_mention %} ({{ op.vat_mention }}){% endif %}. Un compte couvre un véhicule.</li>
+  <li><b>Ce que le prix couvre :</b> l'accès au Service. Les tickets de stationnement sont payés à part, directement à PayByPhone depuis votre compte, au tarif fixé par la Ville de Paris.</li>
+  <li><b>Mois offert :</b> les {{ op.trial_days }} premiers jours de votre premier abonnement sont gratuits. Cette offre n'est accordée qu'une fois par identifiant PayByPhone et par plaque d'immatriculation. Votre carte bancaire est enregistrée à la souscription ; rien n'est prélevé avant la fin du mois offert, et vous pouvez résilier avant sans frais. Une notification vous prévient 3 jours avant le premier prélèvement.</li>
+  <li><b>Paiement :</b> par carte bancaire, via le prestataire de paiement Stripe. L'éditeur ne voit ni ne conserve votre numéro de carte. Le prix est prélevé à la fin du mois offert, puis chaque mois à la même date. Les factures sont disponibles dans votre espace.</li>
+  <li><b>Défaut de paiement :</b> en cas de refus de votre banque, vous êtes prévenu par notification ; de nouvelles tentatives sont faites pendant quelques jours, durant lesquels le Service continue. Sans régularisation, l'abonnement prend fin et le Service cesse de poser des questions et de payer des tickets.</li>
+  <li><b>Changement de prix :</b> vous êtes prévenu au moins 30 jours avant. Le nouveau prix ne s'applique qu'à l'échéance suivante, et vous pouvez résilier sans frais avant.</li>
+</ul>
+
+<h2 id="duree">9 bis. Durée et résiliation</h2>
+<p>L'abonnement est mensuel, sans engagement de durée, et se renouvelle automatiquement chaque mois. Vous pouvez le résilier à tout moment depuis votre espace (« Gérer l'abonnement ») : il prend fin à la fin du mois en cours, déjà payé, et aucun prélèvement n'a lieu ensuite. Supprimer votre compte résilie l'abonnement immédiatement ; le mois commencé n'est pas remboursé, sauf exercice du droit de rétractation.</p>
+<p>Tant que l'abonnement n'est pas actif (avant la souscription, après la résiliation ou après un défaut de paiement), le Service ne pose aucune question et ne paie aucun ticket. Vous en êtes prévenu le dimanche par notification.</p>
+
+<h2 id="retractation">9 ter. Droit de rétractation</h2>
+<p>Vous disposez d'un délai de <b>14 jours</b> à compter de la souscription de l'abonnement pour vous rétracter, sans avoir à donner de motif (article L221-18 du Code de la consommation).</p>
+<p>En souscrivant, vous demandez expressément que le Service commence immédiatement, avant la fin de ce délai. Si vous vous rétractez, vous ne devez que le montant correspondant au service fourni jusqu'à votre demande, au prorata (article L221-25). Pendant le mois offert, rien n'est dû. Les sommes à rembourser le sont dans les 14 jours suivant votre demande, sur la carte utilisée.</p>
+<p>Pour vous rétracter, envoyez une déclaration sans ambiguïté à {{ todo(op.operator_email, "adresse e-mail") }}, par exemple avec le <a href="#formulaire">formulaire en annexe</a>. Les tickets déjà achetés à PayByPhone ne sont pas concernés : ils relèvent de PayByPhone.</p>
+
+<h2 id="conformite">9 quater. Garantie légale de conformité</h2>
+<p>En tant que service numérique fourni de manière continue, le Service bénéficie de la garantie légale de conformité pendant toute la durée de l'abonnement (articles L224-25-12 et suivants du Code de la consommation). En cas de défaut de conformité, vous pouvez obtenir la mise en conformité du Service ou, à défaut, une réduction du prix ou la résiliation du contrat avec remboursement des sommes versées pour la période où le Service n'était pas conforme. Signalez-le à {{ todo(op.operator_email, "adresse e-mail") }}.</p>
+{% else %}
+<p>L'utilisation du Service est actuellement gratuite.</p>
+{% endif %}
+
+<h2 id="donnees">10. Données personnelles</h2>
+<p>Votre mot de passe PayByPhone n'est jamais conservé. Le traitement de vos données est décrit dans la <a href="/confidentialite">politique de confidentialité</a>.</p>
+
+<h2 id="fin">11. Suspension et fin</h2>
+<p>Vous pouvez cesser d'utiliser le Service à tout moment en supprimant votre compte depuis votre espace : le mandat prend fin et vos données sont effacées immédiatement de la base, sauf le journal de sécurité, conservé 12 mois ; une copie peut subsister quelques jours au plus dans les sauvegardes de l'hébergeur.</p>
+<p>L'éditeur peut suspendre un compte en cas d'usage abusif ou contraire aux présentes conditions, ou arrêter le Service, par exemple si PayByPhone en bloque l'accès. Vous en serez informé par notification, dans la mesure du possible avant l'arrêt.</p>
+
+<h2 id="pi">12. Propriété intellectuelle</h2>
+<p>Le Service s'appuie sur des logiciels libres, notamment paybybot3 (licence MIT, © 2019 Louis Abraham) et la police Barlow (SIL Open Font License).{% if op.source_url %} Son code source est publié à l'adresse <a href="{{ op.source_url }}">{{ op.source_url }}</a>.{% endif %} Les marques citées appartiennent à leurs propriétaires.</p>
+
+<h2 id="modif">13. Modifications</h2>
+<p>Ces conditions peuvent évoluer, par exemple si le Service change. La version en vigueur est datée en haut de cette page. En cas de modification importante, vous serez prévenu et invité à les accepter à nouveau ; à défaut, vous pourrez supprimer votre compte.</p>
+
+<h2 id="droit">14. Droit applicable et litiges</h2>
+<p>Ces conditions sont soumises au droit français. En cas de difficulté, écrivez d'abord à {{ todo(op.operator_email, "adresse e-mail") }} : une réponse vous sera apportée sous 15 jours.</p>
+<p>Si le désaccord persiste, vous pouvez recourir gratuitement au médiateur de la consommation : {{ todo(op.mediator, "nom, site et adresse du médiateur de la consommation") }} (articles L611-1 et suivants du Code de la consommation). À défaut d'accord, les tribunaux français sont compétents, dans le respect des règles protectrices du consommateur.</p>
+
+<h2 id="formulaire">Annexe : formulaire de rétractation</h2>
+<p>Complétez et renvoyez ce formulaire uniquement si vous souhaitez vous rétracter.</p>
+<div class="form-model">
+<p>À l'attention de {{ todo(op.operator_name, "nom de l'éditeur") }}, {{ todo(op.operator_address, "adresse") }}, {{ todo(op.operator_email, "adresse e-mail") }} :</p>
+<p>Je vous notifie par la présente ma rétractation du contrat portant sur la prestation de services ci-dessous :<br>
+abonnement {{ op.service_name }}, souscrit le : ……………<br>
+Plaque d'immatriculation du véhicule : ……………<br>
+Nom : ……………<br>
+Adresse e-mail utilisée pour l'abonnement : ……………<br>
+Date : ……………<br>
+Signature (uniquement en cas d'envoi sur papier) : ……………</p>
+</div>
+{% endblock %}

@@ -1,0 +1,111 @@
+{% extends "_doc.html" %}
+{% from "_macros.html" import plate, todo with context %}
+{% block title %}Fonctionnement et données · {{ op.service_name }}{% endblock %}
+{% block toc %}
+<li><a href="#bref">En bref</a></li>
+<li><a href="#semaine">La semaine type</a></li>
+<li><a href="#mot-de-passe">Ton mot de passe</a></li>
+<li><a href="#chiffrement">Qui peut lire quoi</a></li>
+<li><a href="#modes">Les deux modes</a></li>
+<li><a href="#donnees">Données conservées</a></li>
+<li><a href="#prestataires">Prestataires</a></li>
+<li><a href="#limites">Limites</a></li>
+<li><a href="#probleme">En cas de problème</a></li>
+{% endblock %}
+{% block article %}
+<h1>Fonctionnement et données</h1>
+<p class="lead">Ce que fait le service, ce qu'il garde sur toi et qui peut y accéder.</p>
+
+<h2 id="bref">En bref</h2>
+<ul>
+  <li>Le service prend ton ticket résident hebdomadaire <b>avec ton propre compte PayByPhone</b>, au tarif PayByPhone. Il ne touche jamais au prix des tickets{% if op.billing_enabled %} : seul l'abonnement au service ({{ op.price_label }}, premier mois offert) est facturé, via Stripe{% endif %}.</li>
+  <li>Ton <b>mot de passe n'est jamais enregistré</b>. Il sert une seule fois à obtenir un jeton de connexion auprès de PayByPhone.</li>
+  <li>Ce jeton est <b>chiffré</b>. Le site que tu consultes ne peut pas le déchiffrer : seul le programme qui fait les paiements le peut.</li>
+  <li>Chaque semaine, tu gardes la main : une notification te demande ton accord, et tu peux sauter des semaines.</li>
+  <li>Le service est indépendant : <b>ni PayByPhone ni la Ville de Paris ne l'ont validé</b>.</li>
+</ul>
+
+<h2 id="semaine">La semaine type</h2>
+<ol class="week">
+  <li><time>Dimanche, {{ ask_hour }}h</time>
+    <p>Le service vérifie si un ticket couvre déjà la semaine (jusqu'au samedi 20h). Si non, il t'envoie « Payer la semaine du lundi ? ».</p></li>
+  <li><time>Dès que tu réponds</time>
+    <p><b>Payer</b> : le ticket est pris en quelques minutes. À Paris, un paiement du dimanche vaut pour le lundi. <b>Non</b> : la semaine est sautée et tu choisis le lundi de reprise.</p></li>
+  <li><time>Lundi, {{ pay_hour }}h, sans réponse</time>
+    <p>Mode automatique : le ticket est payé. Mode sécurité maximale : rien n'est payé et tu reçois une alerte.</p></li>
+  <li><time>Après le paiement</time>
+    <p>Une notification indique la date de fin du ticket. En cas d'échec : alerte « urgent », et aucune nouvelle tentative automatique, pour éviter un double débit.</p></li>
+</ol>
+
+<h2 id="mot-de-passe">Ton mot de passe</h2>
+<p>PayByPhone ne propose pas de connexion pour les services extérieurs. Ton mot de passe transite donc une fois, chiffré en HTTPS, jusqu'à notre serveur, qui le transmet à PayByPhone. PayByPhone renvoie un <b>jeton de connexion</b>, et le mot de passe est aussitôt effacé de la mémoire. Il n'est écrit ni en base de données ni dans les journaux.</p>
+<p>Le jeton ne donne accès qu'à ton compte PayByPhone, contrairement à un mot de passe souvent réutilisé ailleurs. Il change à chaque utilisation. Supprimer ton compte ici l'efface immédiatement. Changer ton mot de passe PayByPhone devrait aussi l'invalider, mais cela dépend de PayByPhone.</p>
+
+<h2 id="chiffrement">Qui peut lire quoi</h2>
+<div class="flow" role="img" aria-label="Le site chiffre le jeton avec une clé publique ; seul le programme de paiement détient la clé privée et peut le déchiffrer pour appeler PayByPhone.">
+  <div class="flow-box"><b>Le site</b><span>Reçoit ton mot de passe une fois. Chiffre le jeton avec une clé publique. Ne peut pas le déchiffrer.</span></div>
+  <div class="flow-arrow" aria-hidden="true">↓ jeton chiffré</div>
+  <div class="flow-box"><b>La base de données</b><span>Ne contient que le jeton chiffré, jamais ton mot de passe ni ton identifiant en clair.</span></div>
+  <div class="flow-arrow" aria-hidden="true">↓ au moment de payer</div>
+  <div class="flow-box key"><b>Le programme de paiement</b><span>Seul détenteur de la clé privée. Déchiffre le jeton, paie, le rechiffre, l'oublie.</span></div>
+</div>
+<p>Techniquement : chaque jeton est chiffré en AES-256-GCM avec une clé propre à ton compte, elle-même chiffrée avec la clé publique X25519 du programme de paiement. Un jeton copié sur un autre compte ne se déchiffre pas. Chaque déchiffrement est inscrit dans un journal de sécurité.</p>
+
+<h2 id="modes">Les deux modes</h2>
+<table>
+  <thead><tr><th scope="col"></th><th scope="col">Automatique</th><th scope="col">Sécurité maximale</th></tr></thead>
+  <tbody>
+    <tr><th scope="row">Sans réponse le dimanche</th><td>Payé lundi à {{ pay_hour }}h</td><td>Rien n'est payé, alerte lundi à {{ pay_hour }}h</td></tr>
+    <tr><th scope="row">Pour déchiffrer le jeton</th><td>La clé du programme de paiement</td><td>La clé du programme de paiement <b>et</b> une clé stockée uniquement sur ton téléphone</td></tr>
+    <tr><th scope="row">Si nos serveurs étaient compromis</th><td>Un attaquant pourrait prendre des tickets avec ta carte</td><td>Un attaquant ne pourrait rien payer</td></tr>
+    <tr><th scope="row">Si tu changes de téléphone ou effaces les données du navigateur</th><td>Rien à faire</td><td>Reconnecte-toi depuis le nouvel appareil</td></tr>
+  </tbody>
+</table>
+<p>En mode sécurité maximale, quand tu appuies sur « Payer », ton téléphone envoie sa clé, chiffrée pour le seul programme de paiement. Elle sert une fois, puis elle est effacée.</p>
+
+<h2 id="donnees">Données conservées</h2>
+<table>
+  <thead><tr><th scope="col">Donnée</th><th scope="col">Pourquoi</th><th scope="col">Combien de temps</th></tr></thead>
+  <tbody>
+    <tr><td>Mot de passe PayByPhone</td><td>Non conservé</td><td>Quelques secondes, en mémoire</td></tr>
+    <tr><td>Identifiant PayByPhone</td><td>Remplacé par une empreinte irréversible, pour retrouver ton compte</td><td>Jusqu'à la suppression du compte</td></tr>
+    <tr><td>Jeton de connexion, chiffré</td><td>Payer en ton nom</td><td>Jusqu'à la suppression du compte</td></tr>
+    <tr><td>Plaque, zone, tarif, identifiant de carte (type et 4 derniers chiffres)</td><td>Prendre le bon ticket. La zone résident indique ton quartier.</td><td>Jusqu'à la suppression du compte</td></tr>
+    <tr><td>Tickets en cours (zone, dates)</td><td>Lus pour savoir si la semaine est déjà couverte ; seules les dates du ticket payé sont gardées</td><td>Lecture seule, puis 12 mois pour le ticket payé</td></tr>
+    <tr><td>Abonnement aux notifications de tes appareils</td><td>T'envoyer questions et alertes</td><td>Jusqu'à la suppression du compte ou la désinstallation</td></tr>
+    <tr><td>Historique des semaines</td><td>T'afficher ce qui a été payé</td><td>12 mois</td></tr>
+    <tr><td>Journal de sécurité (connexion, déchiffrement, paiement)</td><td>Détecter un abus, éviter les doubles paiements</td><td>12 mois, même après suppression du compte</td></tr>
+    <tr><td>Journaux d'exécution du programme de paiement (GitHub)</td><td>Comprendre une panne</td><td>1 jour</td></tr>
+    {% if op.billing_enabled %}<tr><td>Références et état de l'abonnement Stripe</td><td>Savoir si le service doit fonctionner</td><td>Jusqu'à la suppression du compte</td></tr>
+    <tr><td>Factures (chez Stripe)</td><td>Obligation comptable</td><td>10 ans</td></tr>
+    <tr><td>Empreinte de l'identifiant et de la plaque ayant eu le mois offert</td><td>N'offrir l'essai qu'une fois</td><td>3 ans</td></tr>{% endif %}
+    <tr><td>Cookie de session <code>sa_session</code></td><td>Rester connecté au tableau de bord</td><td>12 heures</td></tr>
+  </tbody>
+</table>
+<p class="fine">Après une suppression, une copie peut subsister quelques jours au plus dans les sauvegardes de l'hébergeur de la base, puis elle est écrasée.</p>
+<p>Aucune publicité, aucun outil de mesure d'audience, aucune revente. Ton tableau de bord affiche ces données et permet de les télécharger ou de tout supprimer en un clic. Ces choix ont été vérifiés par une analyse d'impact sur la protection des données, menée le 10/12/2026.</p>
+
+<h2 id="prestataires">Prestataires</h2>
+<table>
+  <thead><tr><th scope="col">Prestataire</th><th scope="col">Rôle</th><th scope="col">Ce qu'il voit</th></tr></thead>
+  <tbody>
+    <tr><td>Render (États-Unis, serveurs à Francfort)</td><td>Héberge le site</td><td>Le trafic du site, dont ton mot de passe lors de la connexion, en mémoire seulement</td></tr>
+    <tr><td>Neon, groupe Databricks (États-Unis, serveurs à Francfort)</td><td>Base de données</td><td>Les données du tableau ci-dessus, jeton chiffré</td></tr>
+    <tr><td>GitHub, groupe Microsoft (États-Unis, serveurs aux États-Unis)</td><td>Fait tourner le programme de paiement</td><td>Le jeton déchiffré, le temps d'un paiement</td></tr>
+    <tr><td>Google, Apple, Mozilla ou Microsoft, selon ton navigateur</td><td>Achemine les notifications</td><td>Des messages chiffrés qu'ils ne peuvent pas lire, l'adresse d'abonnement de ton appareil et l'heure des envois</td></tr>
+    {% if op.billing_enabled %}<tr><td>Stripe (Irlande, groupe américain)</td><td>Paiement de l'abonnement</td><td>Ton e-mail et ta carte, que le service ne voit jamais</td></tr>{% endif %}
+    <tr><td>PayByPhone</td><td>Ton fournisseur de stationnement</td><td>Ce qu'il voit déjà : ton compte, tes tickets</td></tr>
+  </tbody>
+</table>
+
+<h2 id="limites">Limites</h2>
+<ul>
+  <li>Le service utilise l'interface de l'application PayByPhone, qui n'est pas prévue pour des services extérieurs. Elle peut changer ou être bloquée du jour au lendemain.</li>
+  <li>Si ta banque demande une validation (3-D Secure), le paiement automatique échoue : tu reçois une alerte et tu paies dans l'app.</li>
+  <li>Le service paie un ticket. Il ne vérifie pas que tu as le droit au tarif résident, ni que ton véhicule est bien garé dans la zone, et il ne déplace pas ta voiture : à Paris, un véhicule doit changer d'emplacement au moins tous les 7 jours.</li>
+  <li>Seul le ticket visible dans l'app PayByPhone fait foi en cas de contrôle.</li>
+</ul>
+
+<h2 id="probleme">En cas de problème</h2>
+<p>Une alerte « URGENT » signifie qu'<b>aucun ticket n'a été pris</b> : ouvre PayByPhone et paie à la main. Pour toute question, ou si tu penses que ton compte est utilisé à tort, écris à {{ todo(op.operator_email, "adresse de contact") }}. Pour couper l'accès du service sans attendre, supprime ton compte depuis ton tableau de bord, puis change ton mot de passe PayByPhone.</p>
+{% endblock %}

@@ -1,0 +1,76 @@
+{% extends "base.html" %}
+{% block title %}{{ op.service_name }} : le stationnement résident payé chaque semaine{% endblock %}
+{% block body %}
+<div class="home">
+  <section>
+    <div class="plaque">
+      <span class="plaque-arr">Paris, 1<sup>er</sup> au 20<sup>e</sup> arr<sup>t</sup></span>
+      <h1>Stationnement<br>résident</h1>
+    </div>
+    <p class="lead">Ton ticket résident de la semaine, payé avec ton propre compte PayByPhone. Chaque dimanche, une notification te demande ton accord.</p>
+
+    <h2>Ta semaine</h2>
+    <ol class="week">
+      <li><time>Dimanche, 9h</time>
+        <p>Notification : « Payer la semaine du lundi ? ». Tu réponds <b>Payer</b> ou <b>Non</b>. Si un ticket couvre déjà la semaine, tu ne reçois rien.</p></li>
+      <li><time>Lundi, 7h</time>
+        <p>Sans réponse, le mode automatique paie le ticket. Le mode sécurité maximale ne paie rien et t'envoie une alerte.</p></li>
+      <li><time>Après chaque paiement</time>
+        <p>Une notification confirme le ticket et sa date de fin. En cas d'échec, une alerte « urgent » te demande de payer dans l'app PayByPhone.</p></li>
+    </ol>
+
+    {% if op.billing_enabled %}
+    <h2>Tarif</h2>
+    <div class="price"><b>{{ op.price_amount }}</b><span>par mois et par voiture{% if op.vat_mention %}, {{ op.vat_mention }}{% endif %}</span></div>
+    <p>Premier mois offert, sans engagement : tu résilies en un clic depuis ton espace. Les tickets restent payés directement à PayByPhone, au tarif de la Ville de Paris (9 € la semaine résident pour une voiture).</p>
+    {% endif %}
+
+    <h2>Deux modes</h2>
+    <table class="compare">
+      <thead><tr><th scope="col"></th><th scope="col">Automatique</th><th scope="col">Sécurité maximale</th></tr></thead>
+      <tbody>
+        <tr><th scope="row">Sans réponse le dimanche</th><td>Payé lundi à 7h</td><td>Rien n'est payé, alerte lundi à 7h</td></tr>
+        <tr><th scope="row">Clé de ton accès PayByPhone</th><td>Chiffrée sur nos serveurs</td><td>Chiffrée, et une partie reste sur ton téléphone</td></tr>
+        <tr><th scope="row">En cas de fuite de nos serveurs</th><td>Des tickets pourraient être pris à ta place</td><td>Personne ne peut payer à ta place</td></tr>
+        <tr><th scope="row">Appareils</th><td>Plusieurs</td><td>Celui de l'inscription seulement</td></tr>
+      </tbody>
+    </table>
+    <p class="fine">Le détail du chiffrement et la liste des données conservées sont sur la page <a href="/fonctionnement">Fonctionnement et données</a>.</p>
+  </section>
+
+  <aside class="side">
+    <form id="connect" class="panel" data-vapid="{{ vapid }}" autocomplete="on">
+      <h2>Activer le paiement</h2>
+      <p class="fine">Ton compte PayByPhone doit déjà contenir ton véhicule, ta carte bancaire et ton droit résident.</p>
+
+      <label for="login">Identifiant PayByPhone
+        <span class="hint">Ton numéro de mobile (+33…) ou ton e-mail</span></label>
+      <input id="login" name="login" type="text" inputmode="email" autocomplete="username" required>
+
+      <label for="password">Mot de passe PayByPhone
+        <span class="hint">Utilisé une seule fois pour se connecter, jamais enregistré</span></label>
+      <input id="password" name="password" type="password" autocomplete="current-password" required>
+
+      <label for="plate">Plaque d'immatriculation</label>
+      <input id="plate" name="plate" type="text" autocapitalize="characters" placeholder="AB-123-CD" required>
+
+      <fieldset class="field">
+        <legend>Mode</legend>
+        <div class="modes">
+          <label class="mode"><input type="radio" name="mode" value="auto" checked>
+            <span><b>Automatique</b><span>Sans réponse, le ticket est payé lundi à 7h.</span></span></label>
+          <label class="mode"><input type="radio" name="mode" value="max">
+            <span><b>Sécurité maximale</b><span>Rien n'est payé sans ton appui sur « Payer ».</span></span></label>
+        </div>
+      </fieldset>
+
+      <label class="check"><input type="checkbox" name="terms" required>
+        <span>J'accepte les <a href="/cgu" target="_blank">conditions générales</a>, dont le mandat de payer en mon nom, et j'ai lu la <a href="/confidentialite" target="_blank">politique de confidentialité</a>.</span></label>
+
+      <button type="submit" class="block">Activer</button>
+      <p id="error" class="alert error" role="alert" hidden></p>
+      <p class="fine after">Ton navigateur va demander l'autorisation d'afficher des notifications : c'est par là que passent les questions et les alertes.</p>
+    </form>
+  </aside>
+</div>
+{% endblock %}

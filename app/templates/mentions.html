@@ -1,0 +1,40 @@
+{% extends "_doc.html" %}
+{% from "_macros.html" import plate, todo with context %}
+{% block title %}Mentions légales · {{ op.service_name }}{% endblock %}
+{% block toc %}
+<li><a href="#editeur">Éditeur</a></li>
+<li><a href="#hebergement">Hébergement</a></li>
+<li><a href="#pi">Propriété intellectuelle</a></li>
+<li><a href="#contact">Contact</a></li>
+{% endblock %}
+{% block article %}
+<h1>Mentions légales</h1>
+
+<h2 id="editeur">Éditeur</h2>
+<p>{{ op.service_name }} est édité par :</p>
+<ul>
+  <li>{{ todo(op.operator_name, "nom ou raison sociale") }}{% if op.operator_status %}, {{ op.operator_status }}{% endif %}</li>
+  <li>Adresse : {{ todo(op.operator_address, "adresse") }}</li>
+  <li>SIREN : {{ todo(op.operator_siren, "SIREN") }}{% if op.operator_rcs %}, {{ op.operator_rcs }}{% endif %}</li>
+  {% if op.vat_mention %}<li>TVA : {{ op.vat_mention }}</li>{% endif %}
+  {% if op.insurer %}<li>Assurance responsabilité civile professionnelle : {{ op.insurer }}</li>{% endif %}
+  <li>Médiateur de la consommation : {{ todo(op.mediator, "médiateur") }}</li>
+  <li>Contact : {{ todo(op.operator_email, "adresse e-mail") }}</li>
+  <li>Directeur ou directrice de la publication : {{ todo(op.operator_name, "nom") }}</li>
+</ul>
+
+<h2 id="hebergement">Hébergement</h2>
+<ul>
+  <li><b>Site :</b> Render Services, Inc., 525 Brannan Street, Suite 300, San Francisco, CA 94107, États-Unis (render.com). Serveurs situés à Francfort (Allemagne).</li>
+  <li><b>Base de données :</b> Neon, LLC, groupe Databricks, Inc., San Francisco, États-Unis (neon.com). Serveurs situés à Francfort (Allemagne).</li>
+  <li><b>Programme de paiement :</b> GitHub, Inc., 88 Colin P. Kelly Jr. Street, San Francisco, CA 94107, États-Unis (github.com).</li>
+  {% if op.billing_enabled %}<li><b>Paiement de l'abonnement :</b> Stripe Payments Europe, Limited, Dublin, Irlande (stripe.com).</li>{% endif %}
+</ul>
+
+<h2 id="pi">Propriété intellectuelle</h2>
+<p>{{ op.service_name }} est un service indépendant, non affilié à PayByPhone ni à la Ville de Paris. « PayByPhone » est une marque de son propriétaire.</p>
+<p>Le Service utilise des logiciels et ressources libres : paybybot3 (licence MIT, © 2019 Louis Abraham) et la police Barlow (© 2017 The Barlow Project Authors, SIL Open Font License 1.1, <a href="/static/fonts/OFL-Barlow.txt">texte de la licence</a>).</p>
+
+<h2 id="contact">Contact</h2>
+<p>Pour toute question : {{ todo(op.operator_email, "adresse e-mail") }}. Pour vos données personnelles, voir la <a href="/confidentialite">politique de confidentialité</a>.</p>
+{% endblock %}
