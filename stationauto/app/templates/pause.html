@@ -1,0 +1,13 @@
+{% extends "base.html" %}
+{% block body %}
+<h1>⏸ Sauter la semaine</h1>
+<p class="lead">Semaine du <b id="week">…</b> : rien ne sera payé.</p>
+<form id="form" hidden>
+  <label for="resume">Reprendre à partir du</label>
+  <select id="resume" name="resume"></select>
+  <button type="submit">Valider</button>
+</form>
+<p id="done" class="ok" hidden></p>
+<p id="error" class="error" hidden></p>
+{% endblock %}
+{% block scripts %}<script src="/static/pause.js"></script>{% endblock %}
