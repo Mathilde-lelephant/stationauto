@@ -1,0 +1,41 @@
+# Blueprint Render : site public uniquement (offre gratuite).
+# Le worker tourne sur GitHub Actions, la base est sur Neon.
+services:
+  - type: web
+    name: stationauto
+    runtime: python
+    plan: free
+    region: frankfurt
+    buildCommand: pip install -r requirements.txt
+    startCommand: uvicorn app.web:app --host 0.0.0.0 --port $PORT --proxy-headers --forwarded-allow-ips="*" --no-server-header
+    healthCheckPath: /
+    envVars:
+      - key: PYTHON_VERSION
+        value: "3.12.7"
+      - key: KEY_PROVIDER
+        value: sealedbox
+      - key: CONFIRM_MODE
+        value: github
+      - key: GITHUB_DISPATCH_WORKFLOW
+        value: worker.yml
+      - key: GITHUB_DISPATCH_REF
+        value: main
+      # Valeurs à saisir dans le tableau de bord Render (jamais dans le dépôt)
+      - key: DATABASE_URL
+        sync: false
+      - key: APP_SECRET
+        sync: false
+      - key: PUBLIC_URL
+        sync: false
+      - key: WORKER_PUBLIC_KEY        # clé PUBLIQUE seulement : le site ne peut pas déchiffrer
+        sync: false
+      - key: VAPID_PUBLIC_KEY
+        sync: false
+      - key: VAPID_PRIVATE_KEY
+        sync: false
+      - key: VAPID_SUBJECT
+        sync: false
+      - key: GITHUB_DISPATCH_REPO
+        sync: false
+      - key: GITHUB_DISPATCH_TOKEN
+        sync: false

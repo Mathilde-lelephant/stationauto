@@ -1,0 +1,87 @@
+# Mettre en ligne gratuitement : Render + Neon + GitHub Actions
+
+Tout se fait depuis le navigateur, sans rien installer. Compte environ 30 minutes.
+
+| Rôle | Service | Coût |
+|---|---|---|
+| Site public (inscription, tableau de bord) | Render, web service *Free* | 0 € |
+| Base de données | Neon, plan *Free* | 0 € |
+| Worker (questions, paiements, notifications) | GitHub Actions | 0 € (dépôt privé : environ 300 min/mois sur les 2 000 offertes) |
+
+**Sécurité :** Render ne reçoit que la **clé publique** du worker, donc il ne peut pas déchiffrer les jetons. La clé privée ne vit que dans les secrets GitHub.
+
+---
+
+## 1. Générer les clés
+
+1. Ouvre `tools/generer-cles.html` avec Chrome, Edge ou Firefox, d'un simple double-clic.
+2. Clique sur **Générer**. Garde l'onglet ouvert jusqu'à la fin de l'étape 5.
+
+## 2. Base de données (Neon)
+
+1. Crée un compte sur **neon.com**, sans carte bancaire.
+2. Crée un projet dans la région **AWS Europe Central (Frankfurt)**.
+3. Clique sur **Connect**, **désactive** « Connection pooling », puis copie la chaîne de connexion.
+   - Elle ressemble à `postgresql://…@ep-xxx.eu-central-1.aws.neon.tech/neondb?sslmode=require`.
+   - C'est ta valeur `DATABASE_URL`. Les tables sont créées automatiquement au premier lancement.
+
+## 3. Dépôt GitHub (privé)
+
+1. Crée un dépôt **privé** `stationauto` et envoie-y tout le dossier du projet, `.github/` compris.
+   - Pour le dossier `.github/workflows/worker.yml`, passe par **Add file → Create new file**, comme pour ton bot perso.
+2. Va dans **Settings → Secrets and variables → Actions → New repository secret** et crée :
+
+| Secret | Valeur |
+|---|---|
+| `DATABASE_URL` | chaîne Neon (étape 2) |
+| `APP_SECRET` | page de clés |
+| `WORKER_PUBLIC_KEY` | page de clés |
+| `WORKER_PRIVATE_KEY` | page de clés (**uniquement ici**) |
+| `VAPID_PUBLIC_KEY` | page de clés |
+| `VAPID_PRIVATE_KEY` | page de clés |
+| `VAPID_SUBJECT` | `mailto:ton-adresse@exemple.fr` |
+| `PUBLIC_URL` | l'adresse Render (étape 5) ; mets n'importe quoi en attendant, puis corrige |
+
+## 4. Token pour que le site réveille le worker
+
+1. Va sur **github.com/settings/personal-access-tokens/new**.
+2. Dans **Repository access**, choisis **Only select repositories**, puis `stationauto`.
+3. Dans **Permissions → Repository → Actions**, choisis **Read and write**. Rien d'autre.
+4. Clique sur **Generate** et copie le token. C'est `GITHUB_DISPATCH_TOKEN`.
+
+## 5. Site (Render)
+
+1. Crée un compte sur **render.com**.
+2. Clique sur **New → Blueprint**, puis choisis ton dépôt `stationauto`. Render lit `render.yaml`.
+3. Remplis les variables demandées :
+
+| Variable | Valeur |
+|---|---|
+| `DATABASE_URL` | chaîne Neon |
+| `APP_SECRET` | page de clés, **la même** que sur GitHub |
+| `PUBLIC_URL` | `https://stationauto.onrender.com`, l'adresse affichée par Render |
+| `WORKER_PUBLIC_KEY` | page de clés (**pas** la privée) |
+| `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY` | page de clés |
+| `VAPID_SUBJECT` | `mailto:ton-adresse@exemple.fr` |
+| `GITHUB_DISPATCH_REPO` | `ton-pseudo/stationauto` |
+| `GITHUB_DISPATCH_TOKEN` | token de l'étape 4 |
+
+4. Clique sur **Apply**. Après 2 à 3 minutes de construction, le site est en ligne.
+5. Retourne sur GitHub et corrige le secret `PUBLIC_URL` avec l'adresse Render.
+6. Ferme la page de génération de clés.
+
+## 6. Tester
+
+1. Ouvre l'adresse Render sur ton téléphone. Sur iPhone, ajoute-la d'abord à l'écran d'accueil (**Partager → Sur l'écran d'accueil**), puis ouvre-la depuis l'icône.
+2. Inscris-toi, puis clique sur **Tester une notification** dans le tableau de bord.
+3. Sur GitHub, va dans **Actions → Worker stationnement → Run workflow**. Le run doit afficher « tick terminé ».
+4. Pour voir la question arriver, attends dimanche 9h, ou lance « Run workflow » un dimanche après 9h.
+
+---
+
+## Ce qu'il faut savoir
+
+- **Render s'endort** après 15 min sans visite. La première page met environ une minute à s'afficher, ensuite c'est instantané. Les paiements n'en dépendent pas : ils passent par GitHub Actions.
+- **Bouton « Payer » :** le site réveille le workflow GitHub, qui démarre en 10 à 60 secondes. La notification dit « Paiement lancé », puis la confirmation ✅ arrive.
+- **Retards de GitHub :** les tâches planifiées peuvent prendre quelques minutes de retard. Le paiement du lundi part donc entre 7h00 et environ 7h30, bien avant le début du stationnement payant à 9h.
+- **Usage commercial :** pour ouvrir le service à d'autres personnes, relis les conditions des offres gratuites, ainsi que celles de PayByPhone (voir le README).

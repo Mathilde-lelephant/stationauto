@@ -1,0 +1,19 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#1d4ed8">
+<link rel="manifest" href="/manifest.webmanifest">
+<link rel="icon" href="/static/icon.svg">
+<link rel="apple-touch-icon" href="/static/icon.svg">
+<link rel="stylesheet" href="/static/style.css">
+<title>{% block title %}Stationnement auto{% endblock %}</title>
+</head>
+<body>
+{% block body %}{% endblock %}
+<p class="fine">Service indépendant, non affilié à PayByPhone. Ton mot de passe PayByPhone n'est jamais enregistré.</p>
+<script src="/static/keystore.js"></script>
+{% block scripts %}<script src="/static/app.js"></script>{% endblock %}
+</body>
+</html>

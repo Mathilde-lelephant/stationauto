@@ -1,0 +1,407 @@
+"""
+Site public. Il NE PEUT PAS déchiffrer les jetons (en production : kms:Encrypt seulement).
+Quand l'utilisateur clique « Payer », il transmet la demande au worker sur le réseau privé.
+
+Le mot de passe PayByPhone ne fait que traverser /api/connect : il sert à obtenir les jetons,
+puis la variable est supprimée. Il n'est jamais écrit en base ni dans les logs.
+"""
+import logging
+from contextlib import asynccontextmanager
+from datetime import date, timedelta, timezone
+from pathlib import Path
+
+import httpx
+from fastapi import Depends, FastAPI, HTTPException, Request
+from fastapi.exceptions import RequestValidationError
+from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, RedirectResponse
+from fastapi.staticfiles import StaticFiles
+from fastapi.templating import Jinja2Templates
+from pydantic import BaseModel, Field
+from sqlalchemy import select
+from starlette.middleware.sessions import SessionMiddleware
+
+from . import pbp, push
+from .config import PARIS, settings
+from .crypto import CryptoError, decode_device_key, seal, seal_for_worker
+from .db import PendingConfirm, PushSubscription, SessionLocal, User, Week, audit, init_db
+from .security import connect_limiter, login_hash, read_action_token
+
+log = logging.getLogger("web")
+BASE = Path(__file__).parent
+
+@asynccontextmanager
+async def lifespan(app):
+    init_db()
+    yield
+
+
+app = FastAPI(lifespan=lifespan, docs_url=None, redoc_url=None, openapi_url=None)
+app.add_middleware(SessionMiddleware, secret_key=settings.app_secret, session_cookie="sa_session",
+                   max_age=12 * 3600, same_site="lax",
+                   https_only=settings.public_url.startswith("https"))
+app.mount("/static", StaticFiles(directory=BASE / "static"), name="static")
+templates = Jinja2Templates(directory=BASE / "templates")
+
+
+def _paris(dt):
+    """Affiche une date en heure de Paris (la base la stocke en UTC, parfois sans fuseau)."""
+    if dt is None:
+        return None
+    if dt.tzinfo is None:
+        dt = dt.replace(tzinfo=timezone.utc)
+    return dt.astimezone(PARIS)
+
+
+templates.env.filters["paris"] = _paris
+
+
+@app.exception_handler(RequestValidationError)
+async def validation_error(request: Request, exc: RequestValidationError):
+    # La réponse par défaut de FastAPI recopie les valeurs reçues (dont le mot de passe) : on la remplace
+    fields = sorted({str(e["loc"][-1]) for e in exc.errors()})
+    return JSONResponse({"detail": f"Champs invalides : {', '.join(fields)}"}, status_code=422)
+
+
+@app.middleware("http")
+async def security_headers(request: Request, call_next):
+    # Les requêtes JSON exigent un Content-Type JSON : un formulaire d'un autre site ne peut pas
+    # en envoyer sans pré-vol CORS (refusé) → protection CSRF avec le cookie SameSite=Lax.
+    if request.method == "POST" and request.url.path.startswith("/api/"):
+        if not request.headers.get("content-type", "").startswith("application/json"):
+            return JSONResponse({"error": "Content-Type JSON requis"}, status_code=415)
+    resp = await call_next(request)
+    resp.headers["Content-Security-Policy"] = (
+        "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; "
+        "connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'")
+    resp.headers["X-Frame-Options"] = "DENY"
+    resp.headers["X-Content-Type-Options"] = "nosniff"
+    resp.headers["Referrer-Policy"] = "no-referrer"
+    if settings.public_url.startswith("https"):
+        resp.headers["Strict-Transport-Security"] = "max-age=63072000; includeSubDomains"
+    return resp
+
+
+def get_db():
+    db = SessionLocal()
+    try:
+        yield db
+    finally:
+        db.close()
+
+
+def current_user(request: Request, db=Depends(get_db)) -> User:
+    uid = request.session.get("uid")
+    user = db.get(User, uid) if uid else None
+    if not user:
+        raise HTTPException(401, "Session expirée, reconnecte-toi")
+    return user
+
+
+def client_ip(request: Request) -> str:
+    fwd = request.headers.get("x-forwarded-for", "")
+    return fwd.split(",")[0].strip() or (request.client.host if request.client else "?")
+
+
+# ---------------------------------------------------------------- pages
+@app.get("/", response_class=HTMLResponse)
+def home(request: Request):
+    if request.session.get("uid"):
+        return RedirectResponse("/dashboard")
+    return templates.TemplateResponse(request, "index.html", {"vapid": settings.vapid_public_key})
+
+
+@app.get("/dashboard", response_class=HTMLResponse)
+def dashboard(request: Request, db=Depends(get_db)):
+    uid = request.session.get("uid")
+    user = db.get(User, uid) if uid else None
+    if not user:
+        request.session.clear()
+        return RedirectResponse("/")
+    weeks = db.execute(select(Week).where(Week.user_id == user.id).order_by(Week.monday.desc()).limit(8)).scalars().all()
+    return templates.TemplateResponse(request, "dashboard.html", {
+        "u": user, "weeks": weeks, "vapid": settings.vapid_public_key,
+        "devices": len(user.push_subscriptions)})
+
+
+@app.get("/pause", response_class=HTMLResponse)
+def pause_page(request: Request):
+    # Le jeton d'action est dans le fragment (#...), jamais envoyé au serveur ni écrit dans les logs
+    return templates.TemplateResponse(request, "pause.html", {})
+
+
+@app.get("/sw.js")
+def service_worker():
+    return FileResponse(BASE / "static" / "sw.js", media_type="application/javascript",
+                        headers={"Service-Worker-Allowed": "/", "Cache-Control": "no-cache"})
+
+
+@app.get("/manifest.webmanifest")
+def manifest():
+    return FileResponse(BASE / "static" / "manifest.webmanifest", media_type="application/manifest+json")
+
+
+# ---------------------------------------------------------------- connexion
+class PushSub(BaseModel):
+    endpoint: str
+    keys: dict
+
+
+class ConnectIn(BaseModel):
+    login: str = Field(min_length=3, max_length=100)
+    password: str = Field(min_length=1, max_length=200)
+    plate: str = Field(min_length=2, max_length=20)
+    mode: str = Field(pattern="^(auto|max)$")
+    device_key: str | None = None
+    push: PushSub | None = None
+
+    def __repr__(self):  # évite toute fuite du mot de passe dans un log d'erreur
+        return f"ConnectIn(mode={self.mode})"
+
+    __str__ = __repr__
+
+
+def _save_push(db, user: User, sub: PushSub | None):
+    if not sub:
+        return
+    existing = db.execute(select(PushSubscription).where(PushSubscription.endpoint == sub.endpoint)).scalar_one_or_none()
+    if existing:
+        existing.user_id, existing.keys = user.id, sub.keys
+    else:
+        db.add(PushSubscription(user_id=user.id, endpoint=sub.endpoint, keys=sub.keys))
+
+
+@app.post("/api/connect")
+def connect(body: ConnectIn, request: Request, db=Depends(get_db)):
+    if not connect_limiter.allow(client_ip(request)):
+        raise HTTPException(429, "Trop de tentatives, réessaie dans 15 minutes")
+
+    device_key = None
+    if body.mode == "max":
+        if not body.device_key:
+            raise HTTPException(400, "Mode sécurité maximale : clé d'appareil manquante")
+        try:
+            device_key = decode_device_key(body.device_key)
+        except CryptoError as e:
+            raise HTTPException(400, str(e))
+
+    lh = login_hash(body.login)
+    try:
+        tokens = pbp.login_with_password(body.login.strip(), body.password)
+    except pbp.PbpError as e:
+        raise HTTPException(400, str(e))
+    finally:
+        body.password = ""                         # le mot de passe n'est plus nécessaire
+
+    try:
+        setup = pbp.discover(pbp.Client(tokens), body.plate)
+    except pbp.PbpError as e:
+        raise HTTPException(400, str(e))
+
+    sealed = seal(tokens.refresh_token, lh, device_key)
+    del tokens, device_key
+
+    user = db.execute(select(User).where(User.login_hash == lh)).scalar_one_or_none()
+    if user is None:
+        user = User(login_hash=lh)
+        db.add(user)
+    user.mode, user.status, user.last_error = body.mode, "active", ""
+    user.plate, user.location_id = setup.plate, setup.location_id
+    user.rate_policy_id, user.rate_name = setup.rate_policy_id, setup.rate_name
+    user.payment_account_id, user.card_label = setup.payment_account_id, setup.card_label
+    user.other_locations = setup.other_locations
+    user.token_ciphertext, user.wrapped_dek, user.device_layer = sealed.ciphertext, sealed.wrapped_dek, sealed.device_layer
+    db.flush()
+    if body.mode == "max":
+        # La clé d'appareil a changé : les autres appareils ne pourraient plus confirmer
+        for s in list(user.push_subscriptions):
+            db.delete(s)
+        db.flush()
+    _save_push(db, user, body.push)
+    audit(db, user.id, "connect", f"mode={body.mode}")
+    db.commit()
+
+    request.session.clear()
+    request.session["uid"] = user.id
+    return {"ok": True, "plate": setup.plate, "zone": setup.location_id, "rate": setup.rate_name,
+            "card": setup.card_label}
+
+
+@app.post("/api/logout")
+def logout(request: Request):
+    request.session.clear()
+    return {"ok": True}
+
+
+# ---------------------------------------------------------------- réglages (session)
+@app.post("/api/push/subscribe")
+def subscribe(sub: PushSub, user: User = Depends(current_user), db=Depends(get_db)):
+    if user.mode == "max":
+        raise HTTPException(400, "En mode sécurité maximale, seul l'appareil qui détient la clé reçoit "
+                                 "les notifications. Reconnecte-toi depuis cet appareil pour le changer.")
+    _save_push(db, user, sub)
+    db.commit()
+    return {"ok": True}
+
+
+@app.post("/api/push/test")
+def push_test(user: User = Depends(current_user), db=Depends(get_db)):
+    n = push.send(db, user, {"kind": "info", "title": "Test", "body": "Les notifications fonctionnent ✅",
+                             "url": "/dashboard"})
+    db.commit()
+    return {"sent": n}
+
+
+class ZoneIn(BaseModel):
+    location_id: str
+
+
+@app.post("/api/settings/zone")
+def set_zone(body: ZoneIn, user: User = Depends(current_user), db=Depends(get_db)):
+    match = next((z for z in user.other_locations if z["location_id"] == body.location_id), None)
+    if not match:
+        raise HTTPException(400, "Zone inconnue pour ce véhicule")
+    user.location_id, user.rate_policy_id, user.rate_name = match["location_id"], match["rate_policy_id"], match["rate_name"]
+    audit(db, user.id, "zone_changed", body.location_id)
+    db.commit()
+    return {"ok": True}
+
+
+class PauseIn(BaseModel):
+    resume: date | None = None     # un lundi ; None = pause sans fin
+
+
+@app.post("/api/pause")
+def pause(body: PauseIn, user: User = Depends(current_user), db=Depends(get_db)):
+    if body.resume is None:
+        user.status = "paused"
+    else:
+        if body.resume.weekday() != 0 or body.resume <= date.today():
+            raise HTTPException(400, "Choisis un lundi à venir")
+        user.pause_until = body.resume
+    audit(db, user.id, "pause", str(body.resume))
+    db.commit()
+    return {"ok": True}
+
+
+@app.post("/api/resume")
+def resume(user: User = Depends(current_user), db=Depends(get_db)):
+    if user.status == "paused":
+        user.status = "active"
+    user.pause_until = None
+    db.commit()
+    return {"ok": True}
+
+
+@app.post("/api/account/delete")
+def delete_account(request: Request, user: User = Depends(current_user), db=Depends(get_db)):
+    uid = user.id
+    db.delete(user)                       # jetons chiffrés, abonnements push et historique supprimés
+    audit(db, uid, "account_deleted")
+    db.commit()
+    request.session.clear()
+    return {"ok": True}
+
+
+# ---------------------------------------------------------------- actions des notifications (sans session)
+class ConfirmIn(BaseModel):
+    token: str
+    device_key: str | None = None
+
+
+@app.post("/api/weeks/confirm")
+def confirm(body: ConfirmIn, db=Depends(get_db)):
+    try:
+        uid, monday = read_action_token(body.token)
+    except ValueError as e:
+        raise HTTPException(400, str(e))
+    user = db.get(User, uid)
+    if not user:
+        raise HTTPException(404)
+    if user.mode == "max" and not body.device_key:
+        raise HTTPException(400, "Clé d'appareil absente : confirme depuis l'appareil enregistré")
+    if settings.confirm_mode == "github":
+        return _queue_confirm(db, user, monday, body.device_key)
+    try:
+        r = httpx.post(f"{settings.worker_url}/internal/pay-now",
+                       json={"user_id": uid, "monday": monday, "device_key": body.device_key},
+                       headers={"X-Internal-Token": settings.internal_token}, timeout=90)
+    except httpx.HTTPError:
+        raise HTTPException(503, "Service de paiement indisponible, paie dans l'app PayByPhone")
+    if r.status_code != 200:
+        raise HTTPException(502, "Le paiement n'a pas pu être lancé, paie dans l'app PayByPhone")
+    return r.json()
+
+
+def _queue_confirm(db, user: User, monday: str, device_key_b64: str | None):
+    """Hébergement gratuit : le worker n'est pas joignable en direct. On met la demande en file
+    (clé d'appareil scellée pour le worker) et on réveille le workflow GitHub Actions."""
+    sealed = None
+    if device_key_b64:
+        try:
+            raw = decode_device_key(device_key_b64)
+        except CryptoError as e:
+            raise HTTPException(400, str(e))
+        sealed = seal_for_worker(raw, f"pending:{user.id}:{monday}")
+        del raw
+    db.add(PendingConfirm(user_id=user.id, monday=date.fromisoformat(monday), sealed_device_key=sealed))
+    audit(db, user.id, "confirm_queued", monday)
+    db.commit()
+    try:
+        r = httpx.post(
+            f"https://api.github.com/repos/{settings.github_repo}/actions/workflows/{settings.github_workflow}/dispatches",
+            headers={"Authorization": f"Bearer {settings.github_token}", "Accept": "application/vnd.github+json",
+                     "X-GitHub-Api-Version": "2022-11-28"},
+            json={"ref": settings.github_ref}, timeout=15)
+        if r.status_code != 204:
+            log.warning("déclenchement GitHub refusé : %s", r.status_code)
+    except httpx.HTTPError:
+        log.warning("déclenchement GitHub impossible")   # le passage planifié suivant traitera la file
+    return {"state": "queued"}
+
+
+class SkipIn(BaseModel):
+    token: str
+    resume: date
+
+
+@app.post("/api/weeks/skip")
+def skip(body: SkipIn, db=Depends(get_db)):
+    try:
+        uid, monday_s = read_action_token(body.token)
+    except ValueError as e:
+        raise HTTPException(400, str(e))
+    monday = date.fromisoformat(monday_s)
+    if body.resume.weekday() != 0 or body.resume <= monday:
+        raise HTTPException(400, "Choisis un lundi après la semaine sautée")
+    user = db.get(User, uid)
+    if not user:
+        raise HTTPException(404)
+    week = db.execute(select(Week).where(Week.user_id == uid, Week.monday == monday)).scalar_one_or_none()
+    if week and week.state in ("done", "paying"):
+        raise HTTPException(409, "Cette semaine est déjà payée")
+    if week is None:
+        db.add(Week(user_id=uid, monday=monday, state="skipped"))
+    else:
+        week.state = "skipped"
+    user.pause_until = body.resume
+    audit(db, uid, "week_skipped", f"{monday} -> {body.resume}")
+    db.commit()
+    return {"ok": True, "resume": body.resume.isoformat()}
+
+
+class TokenIn(BaseModel):
+    token: str
+
+
+@app.post("/api/weeks/info")
+def week_info(body: TokenIn, db=Depends(get_db)):
+    try:
+        uid, monday = read_action_token(body.token)
+    except ValueError as e:
+        raise HTTPException(400, str(e))
+    user = db.get(User, uid)
+    if not user:
+        raise HTTPException(404)
+    m = date.fromisoformat(monday)
+    return {"monday": monday, "plate": user.plate,
+            "options": [(m + timedelta(weeks=i)).isoformat() for i in range(1, 13)]}

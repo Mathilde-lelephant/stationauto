@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Générer les clés — Stationnement auto</title>
+<style>
+  body{font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif;max-width:760px;margin:0 auto;padding:24px 16px;color:#111827;line-height:1.5}
+  h1{font-size:1.5rem}
+  .warn{background:#fef3c7;padding:12px;border-radius:10px}
+  button{padding:12px 18px;font-size:16px;font-weight:600;border:0;border-radius:10px;background:#1d4ed8;color:#fff;cursor:pointer}
+  table{width:100%;border-collapse:collapse;margin-top:16px;font-size:.9rem}
+  th,td{text-align:left;padding:8px 6px;border-bottom:1px solid #e5e7eb;vertical-align:top}
+  code{word-break:break-all;background:#f3f4f6;padding:2px 4px;border-radius:4px;display:block}
+  .copy{background:#e5e7eb;color:#111827;padding:6px 10px;font-size:13px}
+  .where{white-space:nowrap}
+  .secret{color:#991b1b;font-weight:600}
+</style>
+</head>
+<body>
+<h1>Générer les clés</h1>
+<p>Tout est calculé <b>dans ton navigateur</b> (WebCrypto). Rien n'est envoyé sur Internet : tu peux même couper le Wi-Fi avant de cliquer.</p>
+<p class="warn">Copie chaque valeur au bon endroit, puis ferme cette page. Les valeurs <span class="secret">en rouge</span> sont secrètes : ne les colle jamais ailleurs que dans les secrets GitHub ou les variables Render.</p>
+<button id="go">Générer</button>
+<p id="err" style="color:#991b1b"></p>
+<table id="out" hidden>
+  <tr><th>Nom</th><th>Valeur</th><th class="where">À mettre dans</th><th></th></tr>
+</table>
+<script>
+const b64url = (buf) => btoa(String.fromCharCode(...new Uint8Array(buf))).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+const hex = (buf) => [...new Uint8Array(buf)].map((b) => b.toString(16).padStart(2, "0")).join("");
+
+function row(name, value, where, secret) {
+  const tr = document.createElement("tr");
+  tr.innerHTML = `<td class="${secret ? "secret" : ""}">${name}</td><td><code></code></td><td class="where">${where}</td><td><button class="copy">Copier</button></td>`;
+  tr.querySelector("code").textContent = value;
+  tr.querySelector("button").onclick = async (e) => { await navigator.clipboard.writeText(value); e.target.textContent = "Copié ✓"; };
+  document.getElementById("out").appendChild(tr);
+}
+
+document.getElementById("go").onclick = async () => {
+  try {
+    // Clés du worker (X25519) : le site ne reçoit que la publique
+    const w = await crypto.subtle.generateKey({ name: "X25519" }, true, ["deriveBits"]);
+    const wjwk = await crypto.subtle.exportKey("jwk", w.privateKey);
+    // Clés VAPID (ECDSA P-256) pour les notifications push
+    const v = await crypto.subtle.generateKey({ name: "ECDSA", namedCurve: "P-256" }, true, ["sign"]);
+    const vpub = await crypto.subtle.exportKey("raw", v.publicKey);
+    const vjwk = await crypto.subtle.exportKey("jwk", v.privateKey);
+
+    row("APP_SECRET", hex(crypto.getRandomValues(new Uint8Array(32))), "Render + GitHub", true);
+    row("WORKER_PUBLIC_KEY", wjwk.x, "Render + GitHub", false);
+    row("WORKER_PRIVATE_KEY", wjwk.d, "GitHub <b>uniquement</b>", true);
+    row("VAPID_PUBLIC_KEY", b64url(vpub), "Render + GitHub", false);
+    row("VAPID_PRIVATE_KEY", vjwk.d, "Render + GitHub", true);
+    document.getElementById("out").hidden = false;
+    document.getElementById("go").disabled = true;
+  } catch (e) {
+    document.getElementById("err").textContent =
+      "Ton navigateur ne gère pas encore ces algorithmes (" + e.message + "). Essaie avec Chrome, Edge ou Firefox à jour.";
+  }
+};
+</script>
+</body>
+</html>
