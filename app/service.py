@@ -82,6 +82,10 @@ def notify_info(db, user: User, title: str, body: str):
 def open_session(db, user: User, device_key: bytes | None = None) -> pbp.Client:
     """Déchiffre le refresh token, l'échange contre un nouveau (rotation), re-chiffre et sauvegarde.
     Le jeton en clair n'existe qu'en mémoire, le temps de cet appel."""
+    if user.is_demo:
+        user.token_refreshed_at = utcnow()
+        db.commit()
+        return pbp.DemoClient(user)
     sealed = Sealed(user.token_ciphertext, user.wrapped_dek, user.device_layer)
     refresh_token = unseal(sealed, user.login_hash, device_key)
     audit(db, user.id, "token_decrypt", "device" if device_key else "server")
@@ -128,7 +132,7 @@ def pay_week(db, user: User, monday: date, how: str, device_key: bytes | None = 
     if not billing.is_serving(user):
         db.commit()
         return "no_subscription"
-    if user.device_layer:
+    if user.device_layer and not user.is_demo:
         if device_key is None:
             db.commit()
             return "needs_device"
@@ -181,7 +185,8 @@ def pay_week(db, user: User, monday: date, how: str, device_key: bytes | None = 
     audit(db, user.id, "pay_done", f"week={monday} how={how}")
     db.commit()
     why = "confirmé" if how == "confirmed" else "sans réponse, paiement par défaut"
-    notify_info(db, user, "Stationnement payé", f"Ticket valable jusqu'au {fr(s['end'])} ({why}).")
+    demo = " Démo : aucun ticket réel n'a été acheté." if user.is_demo else ""
+    notify_info(db, user, "Stationnement payé", f"Ticket valable jusqu'au {fr(s['end'])} ({why}).{demo}")
     db.commit()
     return week.state
 

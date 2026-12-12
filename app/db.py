@@ -37,6 +37,7 @@ class User(Base):
     token_ciphertext: Mapped[bytes] = mapped_column(LargeBinary)
     wrapped_dek: Mapped[bytes] = mapped_column(LargeBinary)
     device_layer: Mapped[bool] = mapped_column(Boolean, default=False)  # True en mode "max"
+    is_demo: Mapped[bool] = mapped_column(Boolean, default=False)       # compte de démonstration
 
     token_refreshed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     pause_until: Mapped[datetime | None] = mapped_column(Date, nullable=True)  # un lundi
@@ -132,6 +133,7 @@ _ADDED_COLUMNS = {
         "trial_end": "TIMESTAMP WITH TIME ZONE",
         "period_end": "TIMESTAMP WITH TIME ZONE",
         "cancel_at_period_end": "BOOLEAN DEFAULT FALSE",
+        "is_demo": "BOOLEAN DEFAULT FALSE",
     },
 }
 

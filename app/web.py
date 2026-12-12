@@ -5,6 +5,7 @@ Quand l'utilisateur clique « Payer », il transmet la demande au worker sur le 
 Le mot de passe PayByPhone ne fait que traverser /api/connect : il sert à obtenir les jetons,
 puis la variable est supprimée. Il n'est jamais écrit en base ni dans les logs.
 """
+import hmac
 import logging
 from contextlib import asynccontextmanager
 from datetime import date, datetime, timedelta, timezone
@@ -224,6 +225,9 @@ def connect(body: ConnectIn, request: Request, db=Depends(get_db)):
         except CryptoError as e:
             raise HTTPException(400, str(e))
 
+    if settings.demo_password and body.login.strip().lower() == "demo":
+        return _connect_demo(body, request, db, device_key)
+
     lh = login_hash(body.login)
     try:
         tokens = pbp.login_with_password(body.login.strip(), body.password)
@@ -265,6 +269,35 @@ def connect(body: ConnectIn, request: Request, db=Depends(get_db)):
     request.session["uid"] = user.id
     return {"ok": True, "plate": setup.plate, "zone": setup.location_id, "rate": setup.rate_name,
             "card": setup.card_label}
+
+
+def _connect_demo(body: ConnectIn, request: Request, db, device_key):
+    """Compte fictif pour tester l'abonnement et les notifications sans compte PayByPhone."""
+    if not hmac.compare_digest(body.password.encode(), settings.demo_password.encode()):
+        body.password = ""
+        raise HTTPException(400, "Mot de passe de démonstration incorrect")
+    body.password = ""
+    plate = pbp.normalize_plate(body.plate)
+    lh = login_hash(f"demo:{plate}")              # une plaque différente = un nouveau compte démo
+    sealed = seal("demo", lh, device_key)
+    user = db.execute(select(User).where(User.login_hash == lh)).scalar_one_or_none()
+    if user is None:
+        user = User(login_hash=lh)
+        db.add(user)
+    user.is_demo, user.mode, user.status, user.last_error = True, body.mode, "active", ""
+    user.terms_version, user.terms_accepted_at = settings.terms_version, utcnow()
+    user.plate = plate
+    for k, v in pbp.DEMO_SETUP.items():
+        setattr(user, k, v)
+    user.other_locations = [{"location_id": "75007", "rate_policy_id": 0, "rate_name": "Résident (démo)"}]
+    user.token_ciphertext, user.wrapped_dek, user.device_layer = sealed.ciphertext, sealed.wrapped_dek, sealed.device_layer
+    db.flush()
+    _save_push(db, user, body.push)
+    audit(db, user.id, "connect_demo", f"mode={body.mode}")
+    db.commit()
+    request.session.clear()
+    request.session["uid"] = user.id
+    return {"ok": True, "plate": plate, "zone": "75007", "rate": "Résident (démo)", "card": user.card_label}
 
 
 @app.post("/api/logout")

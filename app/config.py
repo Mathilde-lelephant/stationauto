@@ -83,6 +83,10 @@ class Settings:
     def billing_enabled(self) -> bool:
         return self.billing_flag or bool(self.stripe_secret_key and self.stripe_price_id)
 
+    # Mode démo : identifiant « demo » + ce mot de passe = compte fictif, sans PayByPhone.
+    # Pour tester l'abonnement et les notifications sans compte PayByPhone. Vide = désactivé.
+    demo_password = _get("DEMO_PASSWORD", "")
+
     # Arrondissements testés pour trouver le tarif résident (75116 = 16e nord)
     paris_locations = [f"750{i:02d}" for i in range(1, 21)] + ["75116"]
 

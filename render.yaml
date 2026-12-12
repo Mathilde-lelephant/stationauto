@@ -65,3 +65,6 @@ services:
         sync: false
       - key: INSURER
         sync: false
+      # Mode démo (tests sans compte PayByPhone) : identifiant « demo » + ce mot de passe. Vide = désactivé.
+      - key: DEMO_PASSWORD
+        sync: false

@@ -19,6 +19,7 @@
     <span class="fine">Mode {{ "automatique" if u.mode == "auto" else "sécurité maximale" }}</span>
   </div>
 
+  {% if u.is_demo %}<p class="alert warn" role="status"><b>Compte de démonstration.</b> PayByPhone n'est pas utilisé : les tickets sont simulés, aucun n'est réellement acheté. L'abonnement Stripe, lui, est réel (utilise un bac à sable Stripe).</p>{% endif %}
   {% if billing_msg == "ok" %}<p class="alert ok" role="status">Abonnement enregistré. La confirmation peut prendre quelques secondes à s'afficher.</p>{% endif %}
   {% if billing_on and not serving %}
   <section class="panel plan-cta">

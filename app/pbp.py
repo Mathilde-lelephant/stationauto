@@ -155,3 +155,41 @@ def latest_session(client: Client, plate: str):
     s = max(sessions, key=lambda s: s["expireTime"])
     to_paris = lambda d: d.replace(tzinfo=timezone.utc).astimezone(PARIS) if d else None  # noqa: E731
     return {"start": to_paris(s.get("startTime")), "end": to_paris(s["expireTime"])}
+
+
+# ---------------------------------------------------------------- mode démo
+class DemoClient:
+    """Imite PayByPhone pour un compte de démonstration : aucun appel réseau, aucun ticket réel.
+    Les « tickets en cours » sont ceux que le service a déjà simulés (semaines payées)."""
+
+    @staticmethod
+    def clock():                       # heure UTC sans fuseau ; remplaçable dans les tests
+        from datetime import datetime
+        return datetime.utcnow()
+
+    def __init__(self, user):
+        self.user = user
+        self._new = []
+
+    def get_parking_sessions(self, licensePlate=None, locationId=None):
+        now = self.clock()
+        out = []
+        for w in self.user.weeks:
+            if w.state == "done" and w.ticket_end:
+                end = w.ticket_end.replace(tzinfo=None) if w.ticket_end.tzinfo is None else \
+                    w.ticket_end.astimezone(timezone.utc).replace(tzinfo=None)
+                start = w.ticket_start.astimezone(timezone.utc).replace(tzinfo=None) \
+                    if w.ticket_start and w.ticket_start.tzinfo else w.ticket_start
+                if end > now:
+                    out.append({"startTime": start, "expireTime": end})
+        return out + self._new
+
+    def pay(self, **kw):
+        from datetime import timedelta
+        start = self.clock()
+        self._new.append({"startTime": start, "expireTime": start + timedelta(days=7)})
+        return {"parkingSessionId": "demo", "jobStatus": "demo"}
+
+
+DEMO_SETUP = dict(location_id="75007", rate_policy_id=0, rate_name="Résident (démo)",
+                  payment_account_id="demo", card_label="Visa •••• 4242 (démo)")
