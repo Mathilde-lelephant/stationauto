@@ -142,6 +142,7 @@ def pay_week(db, user: User, monday: date, how: str, device_key: bytes | None = 
             db.commit()
             return "bad_key"
     week.state = "paying"                      # verrou anti double paiement
+    week.paid_at = utcnow()                    # début de la tentative (surveillé par tick)
     db.commit()
 
     try:
@@ -159,10 +160,11 @@ def pay_week(db, user: User, monday: date, how: str, device_key: bytes | None = 
         audit(db, user.id, "pay_submitted", f"week={monday} session={result.get('parkingSessionId')}")
         time.sleep(5)
         s = pbp.latest_session(client, user.plate)
-    except (pbp.PbpError, CryptoError, RuntimeError) as e:
+    except Exception as e:                     # toute erreur, même imprévue, doit alerter
         # Après un échec on ne retente JAMAIS automatiquement : risque de double débit.
+        db.rollback()
         week.state = "failed"
-        user.last_error = str(e)[:300]
+        user.last_error = (str(e) if isinstance(e, (pbp.PbpError, CryptoError)) else "Erreur inattendue")[:300]
         audit(db, user.id, "pay_failed", type(e).__name__)
         db.commit()
         if not isinstance(e, pbp.AuthError):   # l'expiration a déjà été notifiée par open_session
@@ -192,6 +194,9 @@ def pay_week(db, user: User, monday: date, how: str, device_key: bytes | None = 
 
 
 # ---------------------------------------------------------------- passage périodique
+PAYING_TIMEOUT = timedelta(minutes=20)
+
+
 def tick(db, user: User, now: datetime):
     """Appelée toutes les 5 minutes pour chaque utilisateur actif."""
     if user.status != "active":
@@ -214,6 +219,16 @@ def tick(db, user: User, now: datetime):
         return
 
     week = db.execute(select(Week).where(Week.user_id == user.id, Week.monday == monday)).scalar_one_or_none()
+    if week and week.state == "paying" and (week.paid_at is None or
+                                            now - aware(week.paid_at) > PAYING_TIMEOUT):
+        # Paiement interrompu (worker arrêté en plein milieu…) : on ne sait pas s'il a abouti
+        week.state = "failed"
+        audit(db, user.id, "pay_interrupted", f"week={monday}")
+        db.commit()
+        notify_urgent(db, user, "Le paiement a été interrompu. Vérifie dans l'app PayByPhone si un ticket "
+                                "a été pris, sinon paie manuellement.")
+        db.commit()
+        return
     if week and week.state in ("done", "covered", "skipped", "paying", "failed", "no_sub"):
         return
 
