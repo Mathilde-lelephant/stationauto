@@ -1,7 +1,7 @@
 """Parcours complets : inscription sur le site, questions du dimanche, paiements du lundi."""
 import base64
 import os
-from datetime import datetime, timedelta
+from datetime import datetime, timedelta, timezone
 
 import httpx
 import pytest
@@ -286,3 +286,27 @@ def test_purge_old(env):
         purge_old(db)
         assert db.execute(select(AuditLog).where(AuditLog.event == "old")).first() is None
         assert db.execute(select(Week)).first() is None
+
+
+def test_unexpected_error_during_payment_still_alerts(env, monkeypatch):
+    fake, push, web = env
+    connect(web)
+    def boom(c, **kw):
+        raise KeyError("réponse inattendue")
+    monkeypatch.setattr("app.pbp.Client.pay", boom)
+    run_tick_once(MON_7)
+    assert week_state() == "failed" and push.sent[-1]["kind"] == "urgent"
+    assert "inattendue" in user().last_error.lower()
+
+
+def test_interrupted_payment_is_reported(env):
+    fake, push, web = env
+    connect(web)
+    with SessionLocal() as db:
+        db.add(Week(user_id=user().id, monday=MON_7.date(), state="paying",
+                    paid_at=MON_7.astimezone(timezone.utc)))
+        db.commit()
+    run_tick_once(MON_7 + timedelta(minutes=10))
+    assert week_state() == "paying" and not fake.payments          # encore en cours : on attend
+    run_tick_once(MON_7 + timedelta(minutes=30))
+    assert week_state() == "failed" and push.sent[-1]["kind"] == "urgent" and not fake.payments
