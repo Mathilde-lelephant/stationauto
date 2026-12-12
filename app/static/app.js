@@ -67,14 +67,17 @@ const dash = $("#dashboard");
 if (dash) {
   const msg = $("#msg");
   const act = async (fn, ok) => {
-    try { await fn(); msg.textContent = ok; msg.hidden = false; setTimeout(() => location.reload(), 800); }
+    try { const m = await fn(); msg.textContent = m || ok; msg.hidden = false; setTimeout(() => location.reload(), 800); }
     catch (e) { showError(msg, e); }
   };
   navigator.serviceWorker && navigator.serviceWorker.register("/sw.js", { scope: "/" });
 
   $("#test")?.addEventListener("click", () => act(async () => {
     const r = await api("/api/push/test");
-    if (!r.sent) throw new Error("Aucun appareil abonné : clique sur « Activer sur cet appareil ».");
+    if (!r.total) throw new Error("Aucun appareil abonné : clique sur « Activer sur cet appareil ».");
+    if (!r.sent) throw new Error("L'envoi a échoué sur tous les appareils. Le détail est dans les logs du serveur.");
+    return r.sent === r.total ? `Envoyée à ${r.sent} appareil${r.sent > 1 ? "s" : ""}`
+                              : `Envoyée à ${r.sent} appareil(s) sur ${r.total}`;
   }, "Notification envoyée"));
   $("#subscribe")?.addEventListener("click", () => act(async () => {
     await api("/api/push/subscribe", await subscribePush(dash.dataset.vapid));
