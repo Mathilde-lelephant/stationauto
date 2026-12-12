@@ -1,0 +1,44 @@
+# Worker gratuit : GitHub Actions remplace le serveur toujours allumé.
+# Il traite les clics « Payer », envoie les questions du dimanche et paie le lundi matin.
+# Les horaires sont en UTC et couvrent l'heure d'hiver comme l'heure d'été.
+name: Worker stationnement
+
+on:
+  schedule:
+    - cron: "7,37 7-19 * * 0"   # dimanche toutes les 30 min (question à partir de 9h Paris)
+    - cron: "*/10 4-8 * * 1"    # lundi toutes les 10 min (paiement à partir de 7h Paris)
+    - cron: "23 3 * * *"        # chaque nuit : rotation des jetons (mode auto)
+  workflow_dispatch: {}         # déclenché par le site quand on clique « Payer »
+
+concurrency:
+  group: worker
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  tick:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+      - run: pip install --quiet -r requirements.txt
+      - name: Passage du worker
+        env:
+          DATABASE_URL: ${{ secrets.DATABASE_URL }}
+          APP_SECRET: ${{ secrets.APP_SECRET }}
+          PUBLIC_URL: ${{ secrets.PUBLIC_URL }}
+          KEY_PROVIDER: sealedbox
+          BILLING_ENABLED: ${{ vars.BILLING_ENABLED }}     # "true" pour exiger un abonnement actif
+          PRICE_LABEL: ${{ vars.PRICE_LABEL }}
+          WORKER_PUBLIC_KEY: ${{ secrets.WORKER_PUBLIC_KEY }}
+          WORKER_PRIVATE_KEY: ${{ secrets.WORKER_PRIVATE_KEY }}
+          VAPID_PUBLIC_KEY: ${{ secrets.VAPID_PUBLIC_KEY }}
+          VAPID_PRIVATE_KEY: ${{ secrets.VAPID_PRIVATE_KEY }}
+          VAPID_SUBJECT: ${{ secrets.VAPID_SUBJECT }}
+        run: python -m app.worker tick
