@@ -319,10 +319,11 @@ def subscribe(sub: PushSub, user: User = Depends(current_user), db=Depends(get_d
 
 @app.post("/api/push/test")
 def push_test(user: User = Depends(current_user), db=Depends(get_db)):
+    total = len(user.push_subscriptions)
     n = push.send(db, user, {"kind": "info", "title": "Test", "body": "Les notifications fonctionnent ✅",
-                             "url": "/dashboard"})
+                             "url": "/dashboard"}, urgency="high")
     db.commit()
-    return {"sent": n}
+    return {"sent": n, "total": total}
 
 
 class ZoneIn(BaseModel):
