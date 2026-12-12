@@ -21,7 +21,7 @@
     <nav class="nav" aria-label="Navigation principale">
       <a href="/fonctionnement" {% if page == "fonctionnement" %}aria-current="page"{% endif %}>Fonctionnement<span class="wide-only"> et données</span></a>
       {% if logged_in %}<a href="/dashboard" {% if page == "dashboard" %}aria-current="page"{% endif %}>Mon espace</a>
-      {% else %}<a href="/">Se connecter</a>{% endif %}
+      {% else %}<a href="/#activer">Se connecter</a>{% endif %}
     </nav>
   </div>
 </header>
