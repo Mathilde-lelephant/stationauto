@@ -76,6 +76,8 @@ class Client(Bot):
             if e.response is not None and e.response.status_code in (401, 403):
                 raise AuthError("Session PayByPhone expirée")
             raise PbpError("Erreur PayByPhone")
+        except requests.RequestException:
+            raise PbpError("PayByPhone ne répond pas")
 
 
 # ---------------------------------------------------------------- détection de la configuration
