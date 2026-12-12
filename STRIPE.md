@@ -6,7 +6,7 @@ Tarif : 4 € par mois et par voiture, premier mois offert une seule fois. Compt
 
 ## 1. Créer le compte Stripe
 1. Crée ton compte sur **stripe.com**. Choisis le type d'entreprise **Entreprise individuelle**, puis renseigne ton SIREN et l'IBAN de ton compte pro Indy.
-2. Dans **Paramètres → Détails publics** :
+2. Ouvre la page des détails publics. Le menu change selon les versions du Dashboard, donc passe par l'adresse directe : **https://dashboard.stripe.com/test/settings/public** en mode test, ou **https://dashboard.stripe.com/settings/public** en production. Sinon, cherche « public details » dans la barre de recherche du Dashboard. Renseigne :
    - nom affiché : `Stationnement auto` ;
    - e-mail du support ;
    - **URL des conditions d'utilisation** : `https://<ton-site>.onrender.com/cgu`. Sans cette URL, la case « J'accepte les conditions générales » du paiement ne fonctionne pas.

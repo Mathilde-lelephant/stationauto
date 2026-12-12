@@ -23,8 +23,8 @@
   {% if billing_on and not serving %}
   <section class="panel plan-cta">
     <h2>Activer l'abonnement</h2>
-    <p><b>{{ op.price_label }}</b>{% if trial_ok %}, <b>premier mois offert</b>{% endif %}. Sans engagement, résiliable à tout moment depuis cet espace. Les tickets restent payés à PayByPhone, au tarif de la Ville.</p>
-    <p class="fine">Tant que l'abonnement n'est pas actif, aucune question n'est envoyée et aucun ticket n'est payé.{% if trial_ok %} Ta carte est demandée dès maintenant ; le premier prélèvement a lieu à la fin du mois offert, et tu peux résilier avant.{% endif %}</p>
+    <p><b>{{ op.price_label }}</b>{% if trial_ok %}, <b>premier mois offert</b>{% endif %}. Sans engagement.</p>
+    <p class="fine">Sans abonnement, rien n'est payé.{% if trial_ok %} Ta carte est demandée maintenant, mais rien n'est prélevé avant la fin du mois offert.{% endif %}</p>
     <button id="subscribe-plan" type="button">{% if trial_ok %}Commencer le mois offert{% else %}S'abonner{% endif %}</button>
   </section>
   {% endif %}
@@ -38,7 +38,7 @@
         {% set w = current_week %}
         <h2>Semaine du lundi {{ next_monday.strftime("%d/%m") }}</h2>
         {% if billing_on and not serving and not (w and w.state == "done") %}
-          <p class="big">Aucun paiement prévu</p><p>Ton abonnement n'est pas actif : aucune question ne sera envoyée et aucun ticket ne sera payé.</p>
+          <p class="big">Aucun paiement prévu</p><p>Ton abonnement n'est pas actif.</p>
         {% elif w and w.state == "done" %}
           <p class="big">Ticket payé</p>
           <p>Valable jusqu'au {{ jours[(w.ticket_end|paris).weekday()] }} {{ (w.ticket_end|paris).strftime("%d/%m à %Hh%M") }}{% if w.how == "default" %}, payé par défaut sans réponse de ta part{% endif %}.</p>
@@ -47,7 +47,7 @@
         {% elif w and w.state == "skipped" %}
           <p class="big">Semaine sautée</p><p>Rien ne sera payé.</p>
         {% elif w and w.state == "failed" %}
-          <p class="big">Le paiement a échoué</p><p>Vérifie dans l'app PayByPhone si un ticket a été pris, sinon paie-le à la main. Le service ne réessaie pas tout seul, pour éviter un double débit.</p>
+          <p class="big">Le paiement a échoué</p><p>Vérifie dans PayByPhone si un ticket a été pris. Sinon, paie à la main.</p>
         {% elif w and w.state in ("asked", "reminded") %}
           <p class="big">En attente de ta réponse</p>
           <p>{% if u.mode == "auto" %}Sans réponse, le ticket sera payé lundi à {{ pay_hour }}h.{% else %}Rien ne sera payé sans ton appui sur « Payer » dans la notification.{% endif %}</p>
@@ -96,7 +96,7 @@
           {% if u.mode == "auto" %}<button id="subscribe" class="secondary" type="button">Notifier aussi cet appareil</button>{% endif %}
           <a class="button secondary" href="/?reconnect=1">Changer de mode ou de carte</a>
         </div>
-        <p class="fine after">Changer de mode ou de carte demande de te reconnecter à PayByPhone.</p>
+        <p class="fine after">Pour changer de mode ou de carte, reconnecte-toi.</p>
       </section>
 
       {% if billing_on and u.stripe_customer_id %}
@@ -110,7 +110,7 @@
         </dl>
         {% if u.billing_status == "past_due" %}<p class="alert error">Le dernier prélèvement a échoué. Mets ta carte à jour pour éviter l'arrêt du service.</p>{% endif %}
         <div class="actions"><button id="manage-plan" class="secondary" type="button">Gérer l'abonnement et les factures</button></div>
-        <p class="fine after">Changer de carte, télécharger tes factures ou résilier se fait sur la page sécurisée de Stripe.</p>
+        <p class="fine after">Carte, factures et résiliation, sur la page sécurisée de Stripe.</p>
       </section>
       {% endif %}
 

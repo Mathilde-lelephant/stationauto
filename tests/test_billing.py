@@ -177,7 +177,7 @@ def test_delete_account_cancels_subscription(env):
 def test_pages_show_price(env):
     _, _, web, _ = env
     home = web.get("/").text
-    assert "4,00 €" in home and "Premier mois offert" in home
+    assert "4 €" in home and "mois offert" in home and "Essayer un mois gratuitement" in home
     cgu = web.get("/cgu").text
     assert "Droit de rétractation" in cgu and "formulaire" in cgu and "L224-25-12" in cgu
     assert "Stripe Payments Europe" in web.get("/confidentialite").text
