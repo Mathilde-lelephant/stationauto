@@ -39,6 +39,8 @@ services:
         sync: false
       - key: GITHUB_DISPATCH_TOKEN
         sync: false
+      - key: CRON_TOKEN          # clé de l'adresse /internal/cron appelée par cron-job.org
+        sync: false
       # Identité de l'éditeur, affichée dans les mentions légales, CGU et confidentialité
       - key: OPERATOR_NAME
         sync: false

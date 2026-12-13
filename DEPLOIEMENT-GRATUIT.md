@@ -65,6 +65,7 @@ Tout se fait depuis le navigateur, sans rien installer. Compte environ 30 minute
 | `VAPID_SUBJECT` | `mailto:ton-adresse@exemple.fr` |
 | `GITHUB_DISPATCH_REPO` | `ton-pseudo/stationauto` |
 | `GITHUB_DISPATCH_TOKEN` | token de l'étape 4 |
+| `CRON_TOKEN` | une longue suite de lettres et chiffres au hasard (voir étape 7) |
 
 4. Remplis aussi `OPERATOR_NAME`, `OPERATOR_ADDRESS` et `OPERATOR_EMAIL`, et si besoin `OPERATOR_STATUS` et `OPERATOR_SIREN`. Ils apparaissent dans les mentions légales, les CGU et la politique de confidentialité ; tant qu'ils sont vides, ces pages affichent « à compléter ».
 5. Clique sur **Apply**. Après 2 à 3 minutes de construction, le site est en ligne.
@@ -78,11 +79,24 @@ Tout se fait depuis le navigateur, sans rien installer. Compte environ 30 minute
 3. Sur GitHub, va dans **Actions → Worker stationnement → Run workflow**. Le run doit afficher « tick terminé ».
 4. Pour voir la question arriver, attends dimanche 9h, ou lance « Run workflow » un dimanche après 9h.
 
+## 7. Second déclencheur (cron-job.org)
+
+GitHub ne garantit pas ses horaires : il peut retarder ou sauter une exécution planifiée. Un service externe gratuit appelle donc le site toutes les 10 minutes, et le site lance le worker quand il y a quelque chose à faire (dimanche à partir de 9h, lundi de 7h à 10h, et chaque nuit vers 4h).
+
+1. Crée un compte gratuit sur https://cron-job.org.
+2. **Create cronjob** :
+   - **URL :** `https://ton-site.onrender.com/internal/cron?cle=TA_CRON_TOKEN`
+   - **Execution schedule :** toutes les 10 minutes (**Every 10 minutes**).
+   - Laisse le reste par défaut et enregistre.
+3. Le premier appel doit répondre `{"lance": false, "raison": "rien à faire maintenant"}` en semaine, ou `{"lance": true}` un dimanche après 9h. Une erreur 404 veut dire que la clé ne correspond pas à `CRON_TOKEN` sur Render.
+
+Les deux déclencheurs peuvent tourner ensemble : le worker vérifie l'heure et l'état de chaque semaine, il ne paie jamais deux fois.
+
 ---
 
 ## Ce qu'il faut savoir
 
-- **Render s'endort** après 15 min sans visite. La première page met environ une minute à s'afficher, ensuite c'est instantané. Les paiements n'en dépendent pas : ils passent par GitHub Actions.
+- **Render s'endort** après 15 min sans visite. La première page met environ une minute à s'afficher, ensuite c'est instantané. Avec cron-job.org (étape 7), le site est réveillé toutes les 10 minutes.
 - **Bouton « Payer » :** le site réveille le workflow GitHub, qui démarre en 10 à 60 secondes. La notification dit « Paiement lancé », puis la confirmation ✅ arrive.
 - **Retards de GitHub :** les tâches planifiées peuvent prendre quelques minutes de retard. Le paiement du lundi part donc entre 7h00 et environ 7h30, bien avant le début du stationnement payant à 9h.
 - **Usage commercial :** pour ouvrir le service à d'autres personnes, relis les conditions des offres gratuites, ainsi que celles de PayByPhone (voir le README).

@@ -38,7 +38,7 @@ async def lifespan(app):
 
 app = FastAPI(lifespan=lifespan, docs_url=None, redoc_url=None, openapi_url=None)
 app.add_middleware(SessionMiddleware, secret_key=settings.app_secret, session_cookie="sa_session",
-                   max_age=12 * 3600, same_site="lax",
+                   max_age=30 * 24 * 3600, same_site="lax",
                    https_only=settings.public_url.startswith("https"))
 app.mount("/static", StaticFiles(directory=BASE / "static"), name="static")
 templates = Jinja2Templates(directory=BASE / "templates")
@@ -492,6 +492,12 @@ def _queue_confirm(db, user: User, monday: str, device_key_b64: str | None):
     db.add(PendingConfirm(user_id=user.id, monday=date.fromisoformat(monday), sealed_device_key=sealed))
     audit(db, user.id, "confirm_queued", monday)
     db.commit()
+    _dispatch_worker()                   # en cas d'échec, le passage planifié suivant traitera la file
+    return {"state": "queued"}
+
+
+def _dispatch_worker() -> bool:
+    """Lance le workflow GitHub Actions du worker."""
     try:
         r = httpx.post(
             f"https://api.github.com/repos/{settings.github_repo}/actions/workflows/{settings.github_workflow}/dispatches",
@@ -500,9 +506,47 @@ def _queue_confirm(db, user: User, monday: str, device_key_b64: str | None):
             json={"ref": settings.github_ref}, timeout=15)
         if r.status_code != 204:
             log.warning("déclenchement GitHub refusé : %s", r.status_code)
+        return r.status_code == 204
     except httpx.HTTPError:
-        log.warning("déclenchement GitHub impossible")   # le passage planifié suivant traitera la file
-    return {"state": "queued"}
+        log.warning("déclenchement GitHub impossible")
+        return False
+
+
+_last_cron_dispatch: datetime | None = None
+
+
+def _cron_interval(now: datetime) -> timedelta | None:
+    """Écart minimal entre deux lancements selon le moment (heure de Paris), None = rien à faire."""
+    h = now.hour
+    if now.weekday() == 6 and settings.ask_hour <= h < 21:
+        return timedelta(minutes=25)                     # dimanche : question
+    if now.weekday() == 0 and settings.pay_hour <= h < settings.pay_hour + 3:
+        return timedelta(minutes=8)                      # lundi : paiement par défaut / rappels
+    if h == 4:
+        return timedelta(minutes=50)                     # chaque nuit : rotation des jetons
+    return None
+
+
+@app.api_route("/internal/cron", methods=["GET", "POST"])
+def cron(cle: str = "", db=Depends(get_db)):
+    """Second déclencheur du worker, appelé toutes les 10 min par un service externe
+    (cron-job.org), car les horaires de GitHub Actions ne sont pas garantis.
+    Le worker vérifie lui-même l'heure : un lancement en trop ne paie jamais deux fois."""
+    global _last_cron_dispatch
+    if not settings.cron_token or not hmac.compare_digest(cle.encode(), settings.cron_token.encode()):
+        raise HTTPException(404)
+    now = datetime.now(PARIS)
+    interval = _cron_interval(now)
+    if db.execute(select(PendingConfirm.id).limit(1)).first():
+        interval = timedelta(0)                          # des clics « Payer » attendent
+    if interval is None:
+        return {"lance": False, "raison": "rien à faire maintenant"}
+    if _last_cron_dispatch and now - _last_cron_dispatch < interval:
+        return {"lance": False, "raison": "lancé récemment"}
+    ok = _dispatch_worker()
+    if ok:
+        _last_cron_dispatch = now
+    return {"lance": ok}
 
 
 class SkipIn(BaseModel):

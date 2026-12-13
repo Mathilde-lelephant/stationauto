@@ -92,3 +92,46 @@ def test_confirm_goes_through_github_queue(github_env, mode):
         assert db.execute(select(Week)).scalar_one().state == "done"
     run_tick_once(MON_7)
     assert len(fake.payments) == 1                   # pas de second paiement lundi
+
+
+# ---------------------------------------------------------------- second déclencheur (cron-job.org)
+def test_cron_endpoint_dispatches_only_when_useful(monkeypatch):
+    from datetime import datetime as dt
+    from fastapi.testclient import TestClient
+    import httpx
+    from app import web
+    from app.config import PARIS, settings
+
+    calls = []
+    monkeypatch.setattr(settings, "cron_token", "cle-secrete")
+    monkeypatch.setattr(web, "_last_cron_dispatch", None)
+    monkeypatch.setattr(web.httpx, "post", lambda url, **kw: calls.append(url) or httpx.Response(204))
+    clock = {"now": dt(2026, 12, 16, 10, 0, tzinfo=PARIS)}            # mercredi
+    class FakeDT(dt):
+        @classmethod
+        def now(cls, tz=None):
+            return clock["now"]
+    monkeypatch.setattr(web, "datetime", FakeDT)
+    c = TestClient(web.app)
+
+    assert c.get("/internal/cron?cle=mauvaise").status_code == 404
+    assert c.get("/internal/cron").status_code == 404
+    assert c.get("/internal/cron?cle=cle-secrete").json()["lance"] is False and not calls
+
+    clock["now"] = dt(2026, 12, 13, 9, 5, tzinfo=PARIS)               # dimanche 9h05
+    assert c.get("/internal/cron?cle=cle-secrete").json() == {"lance": True}
+    clock["now"] = dt(2026, 12, 13, 9, 15, tzinfo=PARIS)              # trop tôt pour relancer
+    assert c.get("/internal/cron?cle=cle-secrete").json()["lance"] is False
+    clock["now"] = dt(2026, 12, 13, 9, 35, tzinfo=PARIS)
+    assert c.post("/internal/cron?cle=cle-secrete").json() == {"lance": True}
+    clock["now"] = dt(2026, 12, 14, 7, 2, tzinfo=PARIS)               # lundi 7h02
+    assert c.get("/internal/cron?cle=cle-secrete").json() == {"lance": True}
+    assert len(calls) == 3 and all("dispatches" in u for u in calls)
+
+
+def test_cron_endpoint_disabled_without_token(monkeypatch):
+    from fastapi.testclient import TestClient
+    from app import web
+    from app.config import settings
+    monkeypatch.setattr(settings, "cron_token", "")
+    assert TestClient(web.app).get("/internal/cron?cle=").status_code == 404

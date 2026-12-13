@@ -47,6 +47,7 @@ class Settings:
 
     worker_url = _get("WORKER_URL", "http://localhost:8001").rstrip("/")
     internal_token = _get("INTERNAL_TOKEN", "dev-internal-token")
+    cron_token = _get("CRON_TOKEN", "")            # clé de l'adresse /internal/cron (cron-job.org)
 
     ask_hour = int(_get("ASK_HOUR", "9"))
     pay_hour = int(_get("PAY_HOUR", "7"))
