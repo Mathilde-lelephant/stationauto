@@ -51,7 +51,13 @@
           <p class="big">Le paiement a échoué</p><p>Vérifie dans PayByPhone si un ticket a été pris. Sinon, paie à la main.</p>
         {% elif w and w.state in ("asked", "reminded") %}
           <p class="big">En attente de ta réponse</p>
-          <p>{% if u.mode == "auto" %}Sans réponse, le ticket sera payé lundi à {{ pay_hour }}h.{% else %}Rien ne sera payé sans ton appui sur « Payer » dans la notification.{% endif %}</p>
+          <p>{% if u.mode == "auto" %}Sans réponse, le ticket sera payé lundi à {{ pay_hour }}h.{% else %}Rien ne sera payé sans ton appui sur « Payer ».{% endif %}</p>
+          {% if week_token %}
+          <div class="actions">
+            <button id="pay-week" type="button" data-token="{{ week_token }}">Payer cette semaine</button>
+            <a class="button secondary" href="/pause#{{ week_token }}">Non, sauter</a>
+          </div>
+          {% endif %}
         {% elif u.status != "active" or (u.pause_until and next_monday < u.pause_until) %}
           <p class="big">Pas de paiement prévu</p><p>Le service est en pause pour cette semaine.</p>
         {% else %}
@@ -100,7 +106,12 @@
         <p class="fine after">Pour changer de mode ou de carte, reconnecte-toi.</p>
       </section>
 
-      {% if billing_on and u.stripe_customer_id %}
+      {% if billing_on and u.free_access %}
+      <section class="panel">
+        <h2>Abonnement</h2>
+        <p>Accès bêta offert : le service est gratuit pour ton compte pendant la phase de test.</p>
+      </section>
+      {% elif billing_on and u.stripe_customer_id %}
       <section class="panel">
         <h2>Abonnement</h2>
         <dl class="facts">

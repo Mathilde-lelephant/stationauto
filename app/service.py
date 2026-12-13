@@ -16,7 +16,7 @@ from datetime import date, datetime, timedelta, timezone
 
 from sqlalchemy import select
 
-from . import billing, pbp, push
+from . import alert, billing, pbp, push
 from .config import PARIS, settings
 from .crypto import CryptoError, Sealed, seal, unseal
 from .db import User, Week, audit, utcnow
@@ -123,6 +123,12 @@ def _lock_week(db, user: User, monday: date) -> Week:
     return week
 
 
+def _alert_pay(db, user: User, what: str):
+    """Prévient aussi l'éditrice (sans donnée personnelle), pour qu'elle puisse aider l'utilisateur."""
+    alert.operator(db, f"pay:{user.id}", "Paiement d'un ticket en échec",
+                   f"Compte n° {user.id}{' (démo)' if user.is_demo else ''} : {what}.", every=timedelta(hours=12))
+
+
 def pay_week(db, user: User, monday: date, how: str, device_key: bytes | None = None) -> str:
     """Paie la semaine si elle ne l'est pas déjà. Retourne l'état final de la semaine."""
     week = _lock_week(db, user, monday)
@@ -167,6 +173,7 @@ def pay_week(db, user: User, monday: date, how: str, device_key: bytes | None = 
         user.last_error = (str(e) if isinstance(e, (pbp.PbpError, CryptoError)) else "Erreur inattendue")[:300]
         audit(db, user.id, "pay_failed", type(e).__name__)
         db.commit()
+        _alert_pay(db, user, f"échec ({type(e).__name__})")
         if not isinstance(e, pbp.AuthError):   # l'expiration a déjà été notifiée par open_session
             notify_urgent(db, user, "Le paiement automatique a échoué. "
                                     "Vérifie d'abord dans l'app si tu as été débité(e).")
@@ -177,6 +184,7 @@ def pay_week(db, user: User, monday: date, how: str, device_key: bytes | None = 
         week.state = "failed"
         audit(db, user.id, "pay_unconfirmed", f"week={monday}")
         db.commit()
+        _alert_pay(db, user, "ticket introuvable après paiement")
         notify_urgent(db, user, "Le paiement n'a pas pu être confirmé. Vérifie dans l'app si un ticket a été pris.")
         db.commit()
         return week.state
@@ -225,6 +233,7 @@ def tick(db, user: User, now: datetime):
         week.state = "failed"
         audit(db, user.id, "pay_interrupted", f"week={monday}")
         db.commit()
+        _alert_pay(db, user, "paiement interrompu")
         notify_urgent(db, user, "Le paiement a été interrompu. Vérifie dans l'app PayByPhone si un ticket "
                                 "a été pris, sinon paie manuellement.")
         db.commit()

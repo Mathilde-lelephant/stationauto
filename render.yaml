@@ -41,6 +41,10 @@ services:
         sync: false
       - key: CRON_TOKEN          # clé de l'adresse /internal/cron appelée par cron-job.org
         sync: false
+      - key: ALERT_NTFY_TOPIC    # alertes pour l'éditrice via ntfy.sh (facultatif)
+        sync: false
+      - key: FREE_ACCOUNTS       # bêta : identifiants PayByPhone au service offert, séparés par des virgules
+        sync: false
       # Identité de l'éditeur, affichée dans les mentions légales, CGU et confidentialité
       - key: OPERATOR_NAME
         sync: false

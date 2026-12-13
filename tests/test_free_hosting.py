@@ -104,7 +104,6 @@ def test_cron_endpoint_dispatches_only_when_useful(monkeypatch):
 
     calls = []
     monkeypatch.setattr(settings, "cron_token", "cle-secrete")
-    monkeypatch.setattr(web, "_last_cron_dispatch", None)
     monkeypatch.setattr(web.httpx, "post", lambda url, **kw: calls.append(url) or httpx.Response(204))
     clock = {"now": dt(2026, 12, 16, 10, 0, tzinfo=PARIS)}            # mercredi
     class FakeDT(dt):
@@ -135,3 +134,47 @@ def test_cron_endpoint_disabled_without_token(monkeypatch):
     from app.config import settings
     monkeypatch.setattr(settings, "cron_token", "")
     assert TestClient(web.app).get("/internal/cron?cle=").status_code == 404
+
+
+# ---------------------------------------------------------------- alertes pour l'éditrice
+def test_watchdog_alerts_operator_when_worker_did_not_run(monkeypatch):
+    from datetime import datetime as dt, timedelta, timezone
+    import httpx
+    from app import alert, web
+    from app.config import PARIS, settings
+    from app.db import SessionLocal, beat
+
+    sent = []
+    monkeypatch.setattr(settings, "alert_ntfy_topic", "sujet-test")
+    monkeypatch.setattr(alert.httpx, "post", lambda url, **kw: sent.append(kw["json"]) or httpx.Response(200))
+    now = dt(2026, 12, 14, 7, 30, tzinfo=PARIS)
+    with SessionLocal() as db:
+        beat(db, "worker", (now - timedelta(hours=3)).astimezone(timezone.utc))
+        beat(db, "dispatch", (now - timedelta(minutes=5)).astimezone(timezone.utc))
+        web._watchdog(db, now)                              # lancé il y a 5 min : on attend
+        assert sent == []
+        web._watchdog(db, now + timedelta(minutes=20))      # toujours rien : alerte
+        assert sent and sent[0]["title"] == "Le worker n'a pas tourné" and sent[0]["topic"] == "sujet-test"
+        web._watchdog(db, now + timedelta(minutes=30))      # une seule alerte par période
+        assert len(sent) == 1
+        beat(db, "worker", (now + timedelta(minutes=31)).astimezone(timezone.utc))
+        web._watchdog(db, now + timedelta(minutes=40))
+        assert len(sent) == 1
+
+
+def test_operator_alert_silent_without_topic(monkeypatch):
+    from app import alert
+    from app.config import settings
+    from app.db import SessionLocal
+    monkeypatch.setattr(settings, "alert_ntfy_topic", "")
+    with SessionLocal() as db:
+        assert alert.operator(db, "x", "t", "b") is False
+
+
+def test_free_login_normalization(monkeypatch):
+    from app import billing
+    from app.config import settings
+    monkeypatch.setattr(settings, "free_accounts", "06 12 34 56 78, Amie@Exemple.fr")
+    assert billing.is_free_login("+33612345678")
+    assert billing.is_free_login("amie@exemple.fr ")
+    assert not billing.is_free_login("+33699999999")

@@ -92,6 +92,18 @@ GitHub ne garantit pas ses horaires : il peut retarder ou sauter une exécution 
 
 Les deux déclencheurs peuvent tourner ensemble : le worker vérifie l'heure et l'état de chaque semaine, il ne paie jamais deux fois.
 
+## 8. Alertes pour toi (ntfy)
+
+Tu es prévenue sur ton téléphone si le worker ne tourne pas, plante, ou si le paiement d'un compte échoue. Les alertes ne contiennent aucune donnée personnelle, seulement des numéros de compte internes.
+
+1. Installe l'app **ntfy** (Android ou iPhone).
+2. Choisis un nom de sujet long et impossible à deviner (par exemple `stationauto-` suivi de 20 lettres au hasard) et abonne-toi à ce sujet dans l'app. Quiconque connaît ce nom peut lire les alertes : garde-le secret.
+3. Mets ce nom dans `ALERT_NTFY_TOPIC` sur Render, **et** dans GitHub : **Settings → Secrets and variables → Actions → Variables → New repository variable**, nom `ALERT_NTFY_TOPIC`.
+
+## 9. Bêta gratuite
+
+Pour offrir le service à des testeurs pendant que l'abonnement est actif pour les autres, mets leurs identifiants PayByPhone (numéro ou e-mail) dans `FREE_ACCOUNTS` sur Render, séparés par des virgules (`0612345678, amie@exemple.fr`). Le testeur doit se connecter (ou se reconnecter) **après** l'ajout. Son espace affiche « Accès bêta offert ».
+
 ---
 
 ## Ce qu'il faut savoir

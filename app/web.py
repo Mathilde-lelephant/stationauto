@@ -21,11 +21,12 @@ from pydantic import BaseModel, Field
 from sqlalchemy import func, select
 from starlette.middleware.sessions import SessionMiddleware
 
-from . import billing, pbp, push
+from . import alert, billing, pbp, push
 from .config import PARIS, settings
 from .crypto import CryptoError, decode_device_key, seal, seal_for_worker
-from .db import AuditLog, PendingConfirm, PushSubscription, SessionLocal, User, Week, audit, init_db, utcnow
-from .security import connect_limiter, login_hash, read_action_token
+from .db import (AuditLog, PendingConfirm, PushSubscription, SessionLocal, User, Week, audit, beat, init_db,
+                 last_beat, utcnow)
+from .security import connect_limiter, login_hash, make_action_token, read_action_token
 
 log = logging.getLogger("web")
 BASE = Path(__file__).parent
@@ -137,6 +138,9 @@ def dashboard(request: Request, db=Depends(get_db)):
         "billing_on": settings.billing_enabled, "serving": billing.is_serving(user),
         "trial_ok": settings.billing_enabled and billing.trial_available(db, user),
         "billing_msg": request.query_params.get("abonnement", ""),
+        # Répondre depuis la page (indispensable sur iPhone, où les notifications n'ont pas de boutons)
+        "week_token": make_action_token(user.id, next_monday.isoformat())
+        if current and current.state in ("asked", "reminded") else "",
     }, "dashboard")
 
 
@@ -249,6 +253,7 @@ def connect(body: ConnectIn, request: Request, db=Depends(get_db)):
         user = User(login_hash=lh)
         db.add(user)
     user.mode, user.status, user.last_error = body.mode, "active", ""
+    user.free_access = billing.is_free_login(body.login)      # bêta : liste FREE_ACCOUNTS
     user.terms_version, user.terms_accepted_at = settings.terms_version, utcnow()
     user.plate, user.location_id = setup.plate, setup.location_id
     user.rate_policy_id, user.rate_name = setup.rate_policy_id, setup.rate_name
@@ -512,9 +517,6 @@ def _dispatch_worker() -> bool:
         return False
 
 
-_last_cron_dispatch: datetime | None = None
-
-
 def _cron_interval(now: datetime) -> timedelta | None:
     """Écart minimal entre deux lancements selon le moment (heure de Paris), None = rien à faire."""
     h = now.hour
@@ -532,21 +534,41 @@ def cron(cle: str = "", db=Depends(get_db)):
     """Second déclencheur du worker, appelé toutes les 10 min par un service externe
     (cron-job.org), car les horaires de GitHub Actions ne sont pas garantis.
     Le worker vérifie lui-même l'heure : un lancement en trop ne paie jamais deux fois."""
-    global _last_cron_dispatch
     if not settings.cron_token or not hmac.compare_digest(cle.encode(), settings.cron_token.encode()):
         raise HTTPException(404)
     now = datetime.now(PARIS)
+    _watchdog(db, now)
     interval = _cron_interval(now)
     if db.execute(select(PendingConfirm.id).limit(1)).first():
         interval = timedelta(0)                          # des clics « Payer » attendent
     if interval is None:
         return {"lance": False, "raison": "rien à faire maintenant"}
-    if _last_cron_dispatch and now - _last_cron_dispatch < interval:
+    last = last_beat(db, "dispatch")
+    if last and now - last < interval:
         return {"lance": False, "raison": "lancé récemment"}
     ok = _dispatch_worker()
     if ok:
-        _last_cron_dispatch = now
+        beat(db, "dispatch", now.astimezone(timezone.utc))
+    else:
+        alert.operator(db, "dispatch_failed", "Le site ne peut pas lancer le worker",
+                       "GitHub refuse le lancement : vérifie GITHUB_DISPATCH_TOKEN (expiré ?) sur Render.")
     return {"lance": ok}
+
+
+WORKER_LATE = timedelta(minutes=15)
+
+
+def _watchdog(db, now: datetime):
+    """Alerte l'éditrice si le worker n'a pas tourné après un lancement, ou plus d'un jour."""
+    worker, dispatch = last_beat(db, "worker"), last_beat(db, "dispatch")
+    if dispatch and now - dispatch > WORKER_LATE and (worker is None or worker < dispatch):
+        alert.operator(db, "worker_late", "Le worker n'a pas tourné",
+                       f"Lancé le {dispatch.astimezone(PARIS):%d/%m à %H:%M}, aucun passage depuis. "
+                       "Regarde l'onglet Actions sur GitHub.")
+    elif worker and now - worker > timedelta(hours=26):
+        alert.operator(db, "worker_stale", "Le worker ne tourne plus",
+                       f"Dernier passage le {worker.astimezone(PARIS):%d/%m à %H:%M}. "
+                       "Vérifie cron-job.org et l'onglet Actions sur GitHub.", every=timedelta(hours=12))
 
 
 class SkipIn(BaseModel):

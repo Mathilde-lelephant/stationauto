@@ -48,6 +48,10 @@ class Settings:
     worker_url = _get("WORKER_URL", "http://localhost:8001").rstrip("/")
     internal_token = _get("INTERNAL_TOKEN", "dev-internal-token")
     cron_token = _get("CRON_TOKEN", "")            # clé de l'adresse /internal/cron (cron-job.org)
+    # Alertes pour l'éditrice (ntfy.sh) : worker arrêté, erreurs. Aucune donnée personnelle n'y est envoyée.
+    alert_ntfy_topic = _get("ALERT_NTFY_TOPIC", "")
+    # Bêta : identifiants PayByPhone (téléphone ou e-mail) qui ont le service offert, séparés par des virgules
+    free_accounts = _get("FREE_ACCOUNTS", "")
 
     ask_hour = int(_get("ASK_HOUR", "9"))
     pay_hour = int(_get("PAY_HOUR", "7"))

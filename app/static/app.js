@@ -66,11 +66,32 @@ if (form) {
 const dash = $("#dashboard");
 if (dash) {
   const msg = $("#msg");
-  const act = async (fn, ok) => {
-    try { const m = await fn(); msg.textContent = m || ok; msg.hidden = false; setTimeout(() => location.reload(), 800); }
+  const act = async (fn, ok, delay = 800) => {
+    try { const m = await fn(); msg.textContent = m || ok; msg.hidden = false; setTimeout(() => location.reload(), delay); }
     catch (e) { showError(msg, e); }
   };
   navigator.serviceWorker && navigator.serviceWorker.register("/sw.js", { scope: "/" });
+
+  const payBtn = $("#pay-week");
+  payBtn?.addEventListener("click", () => act(async () => {
+    payBtn.disabled = true;
+    const body = { token: payBtn.dataset.token };
+    if (dash.dataset.mode === "max") {
+      body.device_key = await KeyStore.get();
+      if (!body.device_key) {
+        payBtn.disabled = false;
+        throw new Error("La clé de sécurité n'est pas sur cet appareil : confirme depuis l'appareil d'inscription.");
+      }
+    }
+    try {
+      const r = await api("/api/weeks/confirm", body);
+      return {
+        queued: "Paiement lancé. Tu recevras la confirmation dans quelques minutes.",
+        done: "Ticket payé ✅", covered: "Déjà couvert, rien n'a été payé.",
+        paying: "Paiement déjà en cours.", failed: "Échec : paie dans l'app PayByPhone.",
+      }[r.state] || "Réponse : " + r.state;
+    } catch (e) { payBtn.disabled = false; throw e; }
+  }, "", 4000));
 
   $("#test")?.addEventListener("click", () => act(async () => {
     const r = await api("/api/push/test");

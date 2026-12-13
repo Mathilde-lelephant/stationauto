@@ -192,3 +192,16 @@ def test_worker_with_flag_only_blocks_without_subscription(env, monkeypatch):
     monkeypatch.setattr(settings, "billing_flag", True)
     run_tick_once(MON_7)
     assert fake.payments == []
+
+
+def test_beta_account_is_served_without_subscription(env, monkeypatch):
+    fake, push, web, _ = env
+    monkeypatch.setattr(settings, "free_accounts", "06 12 34 56 78")
+    connect(web)
+    assert user().free_access is True
+    run_tick_once(SUN_9)
+    assert [p["kind"] for p in push.sent] == ["ask"]                  # question normale, pas d'alerte
+    run_tick_once(MON_7)
+    assert len(fake.payments) == 1
+    page = web.get("/dashboard").text
+    assert "Accès bêta offert" in page and "Commencer le mois offert" not in page

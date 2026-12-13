@@ -38,6 +38,7 @@ class User(Base):
     wrapped_dek: Mapped[bytes] = mapped_column(LargeBinary)
     device_layer: Mapped[bool] = mapped_column(Boolean, default=False)  # True en mode "max"
     is_demo: Mapped[bool] = mapped_column(Boolean, default=False)       # compte de démonstration
+    free_access: Mapped[bool] = mapped_column(Boolean, default=False)   # bêta : service offert
 
     token_refreshed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     pause_until: Mapped[datetime | None] = mapped_column(Date, nullable=True)  # un lundi
@@ -134,8 +135,32 @@ _ADDED_COLUMNS = {
         "period_end": "TIMESTAMP WITH TIME ZONE",
         "cancel_at_period_end": "BOOLEAN DEFAULT FALSE",
         "is_demo": "BOOLEAN DEFAULT FALSE",
+        "free_access": "BOOLEAN DEFAULT FALSE",
     },
 }
+
+
+class Heartbeat(Base):
+    """Repères techniques : dernier passage du worker, dernier lancement, dernières alertes envoyées."""
+    __tablename__ = "heartbeats"
+    name: Mapped[str] = mapped_column(String(40), primary_key=True)
+    at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+
+
+def beat(db, name: str, at: datetime | None = None):
+    hb = db.get(Heartbeat, name)
+    if hb is None:
+        db.add(Heartbeat(name=name, at=at or utcnow()))
+    else:
+        hb.at = at or utcnow()
+    db.commit()
+
+
+def last_beat(db, name: str) -> datetime | None:
+    hb = db.get(Heartbeat, name)
+    if hb is None:
+        return None
+    return hb.at if hb.at.tzinfo else hb.at.replace(tzinfo=timezone.utc)
 
 
 def init_db():

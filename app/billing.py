@@ -32,7 +32,23 @@ def _stripe():
 
 
 def is_serving(user: User) -> bool:
-    return not settings.billing_enabled or user.billing_status in SERVING
+    return not settings.billing_enabled or bool(user.free_access) or user.billing_status in SERVING
+
+
+def normalize_login(login: str) -> str:
+    """Identifiant comparable : e-mail en minuscules, ou numéro au format 33XXXXXXXXX."""
+    s = "".join(login.split()).lower()
+    if "@" in s:
+        return s
+    digits = "".join(c for c in s if c.isdigit())
+    if digits.startswith("0") and len(digits) == 10:
+        digits = "33" + digits[1:]
+    return digits
+
+
+def is_free_login(login: str) -> bool:
+    wanted = {normalize_login(x) for x in settings.free_accounts.split(",") if x.strip()}
+    return normalize_login(login) in wanted
 
 
 def _fingerprint(kind: str, value: str) -> str:

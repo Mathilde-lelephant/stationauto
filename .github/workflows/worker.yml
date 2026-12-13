@@ -41,4 +41,13 @@ jobs:
           VAPID_PUBLIC_KEY: ${{ secrets.VAPID_PUBLIC_KEY }}
           VAPID_PRIVATE_KEY: ${{ secrets.VAPID_PRIVATE_KEY }}
           VAPID_SUBJECT: ${{ secrets.VAPID_SUBJECT }}
+          ALERT_NTFY_TOPIC: ${{ vars.ALERT_NTFY_TOPIC }}  # alertes pour l'éditrice (facultatif)
         run: python -m app.worker tick
+      - name: Alerte si le passage a échoué
+        if: failure() && vars.ALERT_NTFY_TOPIC != ''
+        env:
+          TOPIC: ${{ vars.ALERT_NTFY_TOPIC }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: >
+          curl -s -H "Priority: 5" -H "Tags: rotating_light" -H "Title: Worker en echec"
+          -d "Le passage du worker a echoue : $RUN_URL" "https://ntfy.sh/$TOPIC"

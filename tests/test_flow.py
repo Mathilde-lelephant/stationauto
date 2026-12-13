@@ -310,3 +310,24 @@ def test_interrupted_payment_is_reported(env):
     assert week_state() == "paying" and not fake.payments          # encore en cours : on attend
     run_tick_once(MON_7 + timedelta(minutes=30))
     assert week_state() == "failed" and push.sent[-1]["kind"] == "urgent" and not fake.payments
+
+
+def test_dashboard_lets_user_answer_without_notification_buttons(env, monkeypatch):
+    """Sur iPhone, les notifications n'ont pas de boutons : la page doit permettre de répondre."""
+    import re
+    from app import web as web_mod
+
+    class FakeDT(datetime):
+        @classmethod
+        def now(cls, tz=None):
+            return SUN_9
+    monkeypatch.setattr(web_mod, "datetime", FakeDT)
+    fake, push, web = env
+    connect(web)
+    run_tick_once(SUN_9)
+    page = web.get("/dashboard").text
+    token = re.search(r'id="pay-week" type="button" data-token="([^"]+)"', page).group(1)
+    assert f'href="/pause#{token}"' in page
+    r = web.post("/api/weeks/confirm", json={"token": token})
+    assert r.status_code == 200 and r.json()["state"] == "done" and len(fake.payments) == 1
+    assert 'id="pay-week"' not in web.get("/dashboard").text
