@@ -8,7 +8,7 @@ on:
     - cron: "7,37 7-19 * * 0"   # dimanche toutes les 30 min (question à partir de 9h Paris)
     - cron: "*/10 4-8 * * 1"    # lundi toutes les 10 min (paiement à partir de 7h Paris)
     - cron: "23 3 * * *"        # chaque nuit : rotation des jetons (mode auto)
-  workflow_dispatch: {}         # déclenché par le site quand on clique « Payer »
+  workflow_dispatch: {}         # déclenché par le site quand on clique « Payer » .
 
 concurrency:
   group: worker
