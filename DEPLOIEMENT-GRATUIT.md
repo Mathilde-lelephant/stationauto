@@ -81,14 +81,16 @@ Tout se fait depuis le navigateur, sans rien installer. Compte environ 30 minute
 
 ## 7. Second déclencheur (cron-job.org)
 
-GitHub ne garantit pas ses horaires : il peut retarder ou sauter une exécution planifiée. Un service externe gratuit appelle donc le site toutes les 10 minutes, et le site lance le worker quand il y a quelque chose à faire (dimanche à partir de 9h, lundi de 7h à 10h, et chaque nuit vers 4h).
+GitHub ne garantit pas ses horaires : il peut retarder ou sauter une exécution planifiée (c'est arrivé un lundi matin). Un service externe gratuit appelle donc le site, et le site lance le worker quand il y a quelque chose à faire.
 
-1. Crée un compte gratuit sur https://cron-job.org.
-2. **Create cronjob** :
-   - **URL :** `https://ton-site.onrender.com/internal/cron?cle=TA_CRON_TOKEN`
-   - **Execution schedule :** toutes les 10 minutes (**Every 10 minutes**).
-   - Laisse le reste par défaut et enregistre.
-3. Le premier appel doit répondre `{"lance": false, "raison": "rien à faire maintenant"}` en semaine, ou `{"lance": true}` un dimanche après 9h. Une erreur 404 veut dire que la clé ne correspond pas à `CRON_TOKEN` sur Render.
+1. Crée un compte gratuit sur https://cron-job.org (fuseau **Europe/Paris** dans les réglages du compte).
+2. Crée 3 tâches avec la même adresse `https://ton-site.onrender.com/internal/cron?cle=TA_CRON_TOKEN`, **Execution schedule → Custom** :
+   - **Dimanche** : jour *Sunday*, heures *9 à 20*, minutes *0, 10, 20, 30, 40, 50*.
+   - **Lundi** : jour *Monday*, heures *7 à 17*, minutes *0, 10, 20, 30, 40, 50*. C'est le paiement : il faut des appels toute la journée pour rattraper un raté.
+   - **Nuit** : tous les jours, heure *4*, minute *5*.
+3. Dans l'onglet **Advanced** de chaque tâche : décoche **Save responses in job history**, et mets **Timeout** au maximum.
+4. Le site répond **204** (réponse vide) quand tout va bien, avec l'état dans l'en-tête `X-Cron` ; **404** veut dire que la clé ne correspond pas à `CRON_TOKEN` sur Render. Le premier appel d'une série peut échouer le temps que Render se réveille : c'est normal.
+5. cron-job.org désactive une tâche après trop d'échecs et t'envoie un e-mail : réactive-la aussitôt.
 
 Les deux déclencheurs peuvent tourner ensemble : le worker vérifie l'heure et l'état de chaque semaine, il ne paie jamais deux fois.
 

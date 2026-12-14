@@ -115,16 +115,17 @@ def test_cron_endpoint_dispatches_only_when_useful(monkeypatch):
 
     assert c.get("/internal/cron?cle=mauvaise").status_code == 404
     assert c.get("/internal/cron").status_code == 404
-    assert c.get("/internal/cron?cle=cle-secrete").json()["lance"] is False and not calls
+    r = c.get("/internal/cron?cle=cle-secrete")
+    assert r.status_code == 204 and r.content == b"" and r.headers["X-Cron"] == "rien a faire maintenant" and not calls
 
     clock["now"] = dt(2026, 12, 13, 9, 5, tzinfo=PARIS)               # dimanche 9h05
-    assert c.get("/internal/cron?cle=cle-secrete").json() == {"lance": True}
+    assert c.get("/internal/cron?cle=cle-secrete").headers["X-Cron"] == "lance"
     clock["now"] = dt(2026, 12, 13, 9, 15, tzinfo=PARIS)              # trop tôt pour relancer
-    assert c.get("/internal/cron?cle=cle-secrete").json()["lance"] is False
+    assert c.get("/internal/cron?cle=cle-secrete").headers["X-Cron"] == "lance recemment"
     clock["now"] = dt(2026, 12, 13, 9, 35, tzinfo=PARIS)
-    assert c.post("/internal/cron?cle=cle-secrete").json() == {"lance": True}
+    assert c.post("/internal/cron?cle=cle-secrete").headers["X-Cron"] == "lance"
     clock["now"] = dt(2026, 12, 14, 7, 2, tzinfo=PARIS)               # lundi 7h02
-    assert c.get("/internal/cron?cle=cle-secrete").json() == {"lance": True}
+    assert c.get("/internal/cron?cle=cle-secrete").headers["X-Cron"] == "lance"
     assert len(calls) == 3 and all("dispatches" in u for u in calls)
 
 

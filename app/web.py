@@ -14,7 +14,7 @@ from pathlib import Path
 import httpx
 from fastapi import Depends, FastAPI, HTTPException, Request
 from fastapi.exceptions import RequestValidationError
-from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, RedirectResponse
+from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, RedirectResponse, Response
 from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 from pydantic import BaseModel, Field
@@ -522,8 +522,8 @@ def _cron_interval(now: datetime) -> timedelta | None:
     h = now.hour
     if now.weekday() == 6 and settings.ask_hour <= h < 21:
         return timedelta(minutes=25)                     # dimanche : question
-    if now.weekday() == 0 and settings.pay_hour <= h < settings.pay_hour + 3:
-        return timedelta(minutes=8)                      # lundi : paiement par défaut / rappels
+    if now.weekday() == 0 and settings.pay_hour <= h < 18:
+        return timedelta(minutes=8)                      # lundi : paiement par défaut / rappels (rattrapage toute la journée)
     if h == 4:
         return timedelta(minutes=50)                     # chaque nuit : rotation des jetons
     return None
@@ -535,24 +535,29 @@ def cron(cle: str = "", db=Depends(get_db)):
     (cron-job.org), car les horaires de GitHub Actions ne sont pas garantis.
     Le worker vérifie lui-même l'heure : un lancement en trop ne paie jamais deux fois."""
     if not settings.cron_token or not hmac.compare_digest(cle.encode(), settings.cron_token.encode()):
-        raise HTTPException(404)
+        return Response(status_code=404)
     now = datetime.now(PARIS)
     _watchdog(db, now)
     interval = _cron_interval(now)
     if db.execute(select(PendingConfirm.id).limit(1)).first():
         interval = timedelta(0)                          # des clics « Payer » attendent
     if interval is None:
-        return {"lance": False, "raison": "rien à faire maintenant"}
+        return _cron_reply("rien à faire maintenant")
     last = last_beat(db, "dispatch")
     if last and now - last < interval:
-        return {"lance": False, "raison": "lancé récemment"}
+        return _cron_reply("lancé récemment")
     ok = _dispatch_worker()
     if ok:
         beat(db, "dispatch", now.astimezone(timezone.utc))
     else:
         alert.operator(db, "dispatch_failed", "Le site ne peut pas lancer le worker",
                        "GitHub refuse le lancement : vérifie GITHUB_DISPATCH_TOKEN (expiré ?) sur Render.")
-    return {"lance": ok}
+    return _cron_reply("lancé" if ok else "échec du lancement")
+
+
+def _cron_reply(state: str) -> Response:
+    """Réponse sans corps : cron-job.org refuse les réponses trop longues. L'état est dans un en-tête."""
+    return Response(status_code=204, headers={"X-Cron": state.replace("é", "e").replace("à", "a")})
 
 
 WORKER_LATE = timedelta(minutes=15)
