@@ -124,9 +124,11 @@ def test_cron_endpoint_dispatches_only_when_useful(monkeypatch):
     assert c.get("/internal/cron?cle=cle-secrete").headers["X-Cron"] == "lance recemment"
     clock["now"] = dt(2026, 12, 13, 9, 35, tzinfo=PARIS)
     assert c.post("/internal/cron?cle=cle-secrete").headers["X-Cron"] == "lance"
+    clock["now"] = dt(2026, 12, 13, 10, 5, tzinfo=PARIS)              # HEAD (UptimeRobot) lance aussi
+    assert c.head("/internal/cron?cle=cle-secrete").headers["X-Cron"] == "lance"
     clock["now"] = dt(2026, 12, 14, 7, 2, tzinfo=PARIS)               # lundi 7h02
     assert c.get("/internal/cron?cle=cle-secrete").headers["X-Cron"] == "lance"
-    assert len(calls) == 3 and all("dispatches" in u for u in calls)
+    assert len(calls) == 4 and all("dispatches" in u for u in calls)
 
 
 def test_cron_endpoint_disabled_without_token(monkeypatch):

@@ -171,12 +171,17 @@ def test_unconfirmed_payment_is_failure(env):
     assert len(fake.payments) == 1 and week_state() == "failed" and push.sent[-1]["kind"] == "urgent"
 
 
-def test_token_rotation_and_expiry(env):
+def test_token_rotation_and_expiry(env, monkeypatch):
+    from app import service
     fake, push, web = env
+    clock = {"now": WED - timedelta(days=1)}
+    monkeypatch.setattr(service, "utcnow", lambda: clock["now"])   # date de rotation = date simulée
     connect(web)
+    clock["now"] = WED
     run_tick_once(WED)                       # rotation quotidienne
     assert fake.counter == 1
     fake.refresh_tokens.clear()              # PayByPhone révoque la session
+    clock["now"] = WED + timedelta(days=1)
     run_tick_once(WED + timedelta(days=1))
     assert user().status == "reconnect" and push.sent[-1]["kind"] == "urgent"
     run_tick_once(MON_7 + timedelta(days=7))

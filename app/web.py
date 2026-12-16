@@ -529,7 +529,7 @@ def _cron_interval(now: datetime) -> timedelta | None:
     return None
 
 
-@app.api_route("/internal/cron", methods=["GET", "POST"])
+@app.api_route("/internal/cron", methods=["GET", "POST", "HEAD"])
 def cron(cle: str = "", db=Depends(get_db)):
     """Second déclencheur du worker, appelé toutes les 10 min par un service externe
     (cron-job.org), car les horaires de GitHub Actions ne sont pas garantis.
