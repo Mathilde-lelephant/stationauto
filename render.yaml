@@ -45,6 +45,8 @@ services:
         sync: false
       - key: FREE_ACCOUNTS       # bêta : identifiants PayByPhone au service offert, séparés par des virgules
         sync: false
+      - key: ADMIN_PASSWORD      # espace /admin (au moins 20 caractères, sinon désactivé)
+        sync: false
       # Identité de l'éditeur, affichée dans les mentions légales, CGU et confidentialité
       - key: OPERATOR_NAME
         sync: false

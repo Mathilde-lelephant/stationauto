@@ -311,3 +311,22 @@ button.danger { background: transparent; color: var(--red); box-shadow: inset 0 
 .signup h2 { margin-top: 0; }
 #activer { scroll-margin-top: 16px; }
 html { scroll-behavior: smooth; }
+
+/* ---------------------------------------------------------- administration */
+.admin { display: grid; gap: 20px; }
+.admin-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; }
+.admin-head h1, .admin-head h2 { margin: 0; }
+.admin-stats { display: grid; gap: 16px; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); align-items: start; }
+.admin-stats h2 { font-size: 1rem; color: var(--muted); font-weight: 600; }
+.admin-big { font-size: 2.4rem; font-weight: 700; margin: 0; line-height: 1; }
+.admin-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+.admin-list li { display: flex; justify-content: space-between; gap: 8px; }
+.admin-scroll { overflow-x: auto; }
+.admin-table { font-size: .92rem; }
+.admin-table td:last-child { max-width: 38ch; overflow-wrap: anywhere; }
+.admin-filter { display: flex; gap: 8px; align-items: center; }
+.admin-filter select { width: auto; }
+.admin-dl { display: grid; grid-template-columns: max-content 1fr; gap: 6px 16px; margin: 0; }
+.admin-dl dt { color: var(--muted); }
+.admin-dl dd { margin: 0; overflow-wrap: anywhere; }
+.admin-danger { border-color: color-mix(in srgb, var(--red) 40%, var(--line)); }

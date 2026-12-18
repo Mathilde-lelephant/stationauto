@@ -74,7 +74,7 @@ async def validation_error(request: Request, exc: RequestValidationError):
 async def security_headers(request: Request, call_next):
     # Les requêtes JSON exigent un Content-Type JSON : un formulaire d'un autre site ne peut pas
     # en envoyer sans pré-vol CORS (refusé) → protection CSRF avec le cookie SameSite=Lax.
-    if request.method == "POST" and request.url.path.startswith("/api/"):
+    if request.method == "POST" and request.url.path.startswith(("/api/", "/admin/api/")):
         if not request.headers.get("content-type", "").startswith("application/json"):
             return JSONResponse({"error": "Content-Type JSON requis"}, status_code=415)
     resp = await call_next(request)
@@ -84,6 +84,9 @@ async def security_headers(request: Request, call_next):
     resp.headers["X-Frame-Options"] = "DENY"
     resp.headers["X-Content-Type-Options"] = "nosniff"
     resp.headers["Referrer-Policy"] = "no-referrer"
+    if request.url.path.startswith("/admin"):
+        resp.headers["X-Robots-Tag"] = "noindex, nofollow"
+        resp.headers["Cache-Control"] = "no-store"
     if settings.public_url.startswith("https"):
         resp.headers["Strict-Transport-Security"] = "max-age=63072000; includeSubDomains"
     return resp
@@ -622,3 +625,9 @@ def week_info(body: TokenIn, db=Depends(get_db)):
     m = date.fromisoformat(monday)
     return {"monday": monday, "plate": user.plate,
             "options": [(m + timedelta(weeks=i)).isoformat() for i in range(1, 13)]}
+
+
+# ---------------------------------------------------------------- espace d'administration (après tout le reste)
+from .admin import router as admin_router  # noqa: E402
+
+app.include_router(admin_router)

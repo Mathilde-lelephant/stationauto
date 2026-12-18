@@ -1,0 +1,17 @@
+<div class="admin-scroll">
+<table class="history admin-table">
+  <thead><tr><th>Le</th><th>Compte</th><th>Événement</th><th>Détail</th></tr></thead>
+  <tbody>
+  {% for e in logs %}
+  <tr>
+    <td>{{ (e.at|paris).strftime("%d/%m %H:%M:%S") }}</td>
+    <td>{% if e.user_id %}<a href="/admin/utilisateur/{{ e.user_id }}">{{ e.user_id }}</a>{% else %}—{% endif %}</td>
+    <td>{{ e.event }}</td>
+    <td>{{ e.detail }}</td>
+  </tr>
+  {% else %}
+  <tr><td colspan="4">Aucun événement.</td></tr>
+  {% endfor %}
+  </tbody>
+</table>
+</div>

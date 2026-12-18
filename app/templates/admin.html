@@ -1,0 +1,69 @@
+{% extends "base.html" %}
+{% block title %}Administration · {{ op.service_name }}{% endblock %}
+{% block body %}
+<div class="admin">
+  <div class="admin-head">
+    <h1>Administration</h1>
+    <button type="button" class="secondary" id="admin-logout">Se déconnecter</button>
+  </div>
+
+  <section class="admin-stats" aria-label="Vue d'ensemble">
+    <div class="panel"><h2>Comptes</h2>
+      <p class="admin-big">{{ stats.total }}</p>
+      <p class="hint">{% for k, v in stats.statut.most_common() %}{{ v }} {{ k }}{% if not loop.last %}, {% endif %}{% endfor %}{% if stats.demo %} · {{ stats.demo }} démo{% endif %}</p></div>
+    <div class="panel"><h2>Abonnements</h2>
+      <ul class="admin-list">{% for k, v in stats.abonnement.most_common() %}<li>{{ k }} <b>{{ v }}</b></li>{% else %}<li>aucun compte</li>{% endfor %}</ul>
+      {% if not billing_on %}<p class="hint">Stripe n'est pas configuré : le service est gratuit pour tous.</p>{% endif %}</div>
+    <div class="panel"><h2>Semaine du {{ monday.strftime("%d/%m") }}</h2>
+      <ul class="admin-list">{% for k, v in stats.semaine.most_common() %}<li><span class="tag {{ k }}">{{ k }}</span> <b>{{ v }}</b></li>{% else %}<li>aucun compte</li>{% endfor %}</ul></div>
+    <div class="panel"><h2>Worker</h2>
+      <p>Dernier passage<br><b>{{ (worker|paris).strftime("%d/%m à %H:%M") if worker else "jamais" }}</b></p>
+      <p class="hint">Dernier lancement par le site : {{ (dispatch|paris).strftime("%d/%m à %H:%M") if dispatch else "jamais" }}</p></div>
+  </section>
+
+  <section class="panel">
+    <h2>Utilisateurs</h2>
+    <div class="admin-scroll">
+    <table class="history admin-table">
+      <thead><tr><th>N°</th><th>Plaque</th><th>Mode</th><th>Statut</th><th>Semaine</th><th>Abonnement</th><th>Appareils</th><th>Inscrit le</th><th>Dernière erreur</th></tr></thead>
+      <tbody>
+      {% for u in users %}
+      <tr>
+        <td><a href="/admin/utilisateur/{{ u.id }}">{{ u.id }}</a></td>
+        <td><a href="/admin/utilisateur/{{ u.id }}">{{ u.plate or "—" }}</a>{% if u.is_demo %} <span class="tag">démo</span>{% endif %}</td>
+        <td>{{ "auto" if u.mode == "auto" else "max" }}</td>
+        <td>{{ u.status }}{% if u.pause_until %}<br><small>jusqu'au {{ u.pause_until.strftime("%d/%m") }}</small>{% endif %}</td>
+        <td>{% set w = weeks.get(u.id) %}{% if w %}<span class="tag {{ w }}">{{ w }}</span>{% else %}—{% endif %}</td>
+        <td>{% if u.free_access %}<span class="tag done">bêta</span>{% else %}{{ u.billing_status or "aucun" }}{% endif %}
+          {% if u.trial_end and u.billing_status == "trialing" %}<br><small>essai → {{ (u.trial_end|paris).strftime("%d/%m") }}</small>{% endif %}
+          {% if u.cancel_at_period_end %}<br><small>résilié fin de période</small>{% endif %}</td>
+        <td>{{ devices.get(u.id, 0) }}</td>
+        <td>{{ (u.created_at|paris).strftime("%d/%m/%Y") }}</td>
+        <td>{{ (u.last_error or "")[:60] }}</td>
+      </tr>
+      {% else %}
+      <tr><td colspan="9">Aucun compte pour l'instant.</td></tr>
+      {% endfor %}
+      </tbody>
+    </table>
+    </div>
+  </section>
+
+  <section class="panel">
+    <div class="admin-head">
+      <h2>Journal</h2>
+      <form method="get" action="/admin" class="admin-filter">
+        <label for="evenement" class="visually-hidden">Filtrer par événement</label>
+        <select id="evenement" name="evenement">
+          <option value="">Tous les événements</option>
+          {% for e in events %}<option value="{{ e }}" {% if e == evenement %}selected{% endif %}>{{ e }}</option>{% endfor %}
+        </select>
+        <button type="submit" class="secondary">Filtrer</button>
+      </form>
+    </div>
+    <p class="hint">Les 200 derniers événements. Les journaux techniques détaillés sont dans l'onglet Actions de GitHub (worker) et l'onglet Logs de Render (site).</p>
+    {% include "_admin_logs.html" %}
+  </section>
+</div>
+{% endblock %}
+{% block scripts %}<script src="/static/admin.js"></script>{% endblock %}

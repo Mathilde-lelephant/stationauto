@@ -52,6 +52,8 @@ class Settings:
     alert_ntfy_topic = _get("ALERT_NTFY_TOPIC", "")
     # Bêta : identifiants PayByPhone (téléphone ou e-mail) qui ont le service offert, séparés par des virgules
     free_accounts = _get("FREE_ACCOUNTS", "")
+    # Espace d'administration /admin (vide ou moins de 20 caractères = désactivé)
+    admin_password = _get("ADMIN_PASSWORD", "")
 
     ask_hour = int(_get("ASK_HOUR", "9"))
     pay_hour = int(_get("PAY_HOUR", "7"))

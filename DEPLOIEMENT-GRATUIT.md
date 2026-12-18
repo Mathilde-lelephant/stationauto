@@ -106,6 +106,14 @@ Tu es prévenue sur ton téléphone si le worker ne tourne pas, plante, ou si le
 
 Pour offrir le service à des testeurs pendant que l'abonnement est actif pour les autres, mets leurs identifiants PayByPhone (numéro ou e-mail) dans `FREE_ACCOUNTS` sur Render, séparés par des virgules (`0612345678, amie@exemple.fr`). Le testeur doit se connecter (ou se reconnecter) **après** l'ajout. Son espace affiche « Accès bêta offert ».
 
+## 10. Espace d'administration
+
+Mets un mot de passe long (au moins 20 caractères, idéalement généré par ton gestionnaire de mots de passe) dans `ADMIN_PASSWORD` sur Render, puis ouvre `https://ton-site.onrender.com/admin`.
+
+Tu y vois les comptes, leur abonnement, la semaine en cours, le dernier passage du worker et le journal des événements. Sur la fiche d'un compte, tu peux le mettre en pause ou le réactiver, offrir ou retirer l'accès bêta (effet immédiat), résilier l'abonnement Stripe, envoyer une notification test ou supprimer le compte.
+
+La session admin dure 8 heures. 5 essais de mot de passe ratés bloquent la connexion 15 minutes. Chaque connexion et chaque action est inscrite dans le journal. Sans `ADMIN_PASSWORD`, l'adresse `/admin` n'existe pas.
+
 ---
 
 ## Ce qu'il faut savoir

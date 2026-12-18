@@ -1,0 +1,14 @@
+{% extends "base.html" %}
+{% block title %}Administration · {{ op.service_name }}{% endblock %}
+{% block body %}
+<section class="panel narrow">
+  <h1>Administration</h1>
+  <form id="admin-login">
+    <label for="admin-password">Mot de passe administrateur</label>
+    <input type="password" id="admin-password" name="password" autocomplete="current-password" required>
+    <button type="submit" class="block">Se connecter</button>
+  </form>
+  <p id="admin-error" class="alert error" role="alert" hidden></p>
+</section>
+{% endblock %}
+{% block scripts %}<script src="/static/admin.js"></script>{% endblock %}

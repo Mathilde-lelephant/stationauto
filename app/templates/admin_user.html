@@ -1,0 +1,97 @@
+{% extends "base.html" %}
+{% from "_macros.html" import plate %}
+{% block title %}Compte n° {{ u.id }} · Administration{% endblock %}
+{% block body %}
+<div class="admin" id="admin-user" data-uid="{{ u.id }}">
+  <p><a href="/admin">← Tous les comptes</a></p>
+  <div class="admin-head">
+    <h1>Compte n° {{ u.id }}{% if u.is_demo %} <span class="tag">démo</span>{% endif %}</h1>
+    {% if u.plate %}{{ plate(u.plate) }}{% endif %}
+  </div>
+  <p id="admin-msg" class="alert ok" role="status" hidden></p>
+  <p id="admin-error" class="alert error" role="alert" hidden></p>
+
+  <div class="admin-stats">
+    <section class="panel">
+      <h2>Compte</h2>
+      <dl class="admin-dl">
+        <dt>Mode</dt><dd>{{ "automatique" if u.mode == "auto" else "sécurité maximale" }}</dd>
+        <dt>Statut</dt><dd>{{ u.status }}{% if u.pause_until %} (pas de paiement avant le {{ u.pause_until.strftime("%d/%m/%Y") }}){% endif %}</dd>
+        <dt>Zone</dt><dd>{{ u.location_id or "—" }} · {{ u.rate_name or "—" }}</dd>
+        <dt>Carte</dt><dd>{{ u.card_label or "—" }}</dd>
+        <dt>Appareils</dt><dd>{{ devices|length }}{% if devices %} ({{ devices|join(", ") }}){% endif %}</dd>
+        <dt>Connexion PayByPhone</dt><dd>{{ (u.token_refreshed_at|paris).strftime("renouvelée le %d/%m à %H:%M") if u.token_refreshed_at else "—" }}</dd>
+        <dt>CGU</dt><dd>version {{ u.terms_version or "—" }}{% if u.terms_accepted_at %}, acceptées le {{ (u.terms_accepted_at|paris).strftime("%d/%m/%Y") }}{% endif %}</dd>
+        <dt>Inscrit le</dt><dd>{{ (u.created_at|paris).strftime("%d/%m/%Y à %H:%M") }}</dd>
+        <dt>Dernière erreur</dt><dd>{{ u.last_error or "aucune" }}</dd>
+      </dl>
+      <div class="actions">
+        {% if u.status == "paused" or u.pause_until %}
+        <button type="button" data-action="resume">Réactiver</button>
+        {% else %}
+        <button type="button" class="secondary" data-action="pause">Mettre en pause</button>
+        {% endif %}
+        <button type="button" class="secondary" data-action="push_test">Envoyer une notification test</button>
+      </div>
+    </section>
+
+    <section class="panel">
+      <h2>Abonnement</h2>
+      <dl class="admin-dl">
+        <dt>Accès bêta</dt><dd>{{ "oui, service offert" if u.free_access else "non" }}</dd>
+        <dt>Statut Stripe</dt><dd>{{ u.billing_status or "aucun" }}{% if u.cancel_at_period_end %} · résiliation en fin de période{% endif %}</dd>
+        <dt>Fin de l'essai</dt><dd>{{ (u.trial_end|paris).strftime("%d/%m/%Y") if u.trial_end else "—" }}</dd>
+        <dt>Fin de période</dt><dd>{{ (u.period_end|paris).strftime("%d/%m/%Y") if u.period_end else "—" }}</dd>
+        <dt>Stripe</dt><dd>{% if stripe_customer %}<a href="{{ stripe_customer }}" target="_blank" rel="noopener">client</a>{% if stripe_sub %} · <a href="{{ stripe_sub }}" target="_blank" rel="noopener">abonnement</a>{% endif %}{% else %}—{% endif %}</dd>
+      </dl>
+      <div class="actions">
+        {% if u.free_access %}
+        <button type="button" class="secondary" data-action="beta_off">Retirer l'accès bêta</button>
+        {% else %}
+        <button type="button" class="secondary" data-action="beta_on">Offrir l'accès bêta</button>
+        {% endif %}
+        {% if billing_on and u.stripe_subscription_id and u.billing_status in ("trialing", "active", "past_due") %}
+          {% if not u.cancel_at_period_end %}
+          <button type="button" class="secondary" data-action="cancel_end" data-confirm="Résilier l'abonnement à la fin de la période en cours ?">Résilier en fin de période</button>
+          {% endif %}
+          <button type="button" class="danger" data-action="cancel_now" data-confirm="Résilier l'abonnement immédiatement, sans attendre la fin de la période ? Un éventuel remboursement se fait dans Stripe.">Résilier maintenant</button>
+        {% endif %}
+      </div>
+    </section>
+  </div>
+
+  <section class="panel">
+    <h2>Semaines</h2>
+    <div class="admin-scroll">
+    <table class="history admin-table">
+      <thead><tr><th>Semaine du</th><th>État</th><th>Paiement</th><th>Payé le</th><th>Ticket</th></tr></thead>
+      <tbody>
+      {% for w in weeks %}
+      <tr>
+        <td>{{ w.monday.strftime("%d/%m/%Y") }}</td>
+        <td><span class="tag {{ w.state }}">{{ w.state }}</span></td>
+        <td>{{ {"confirmed": "confirmé", "default": "par défaut"}.get(w.how, w.how or "—") }}</td>
+        <td>{{ (w.paid_at|paris).strftime("%d/%m %H:%M") if w.paid_at else "—" }}</td>
+        <td>{% if w.ticket_end %}jusqu'au {{ (w.ticket_end|paris).strftime("%d/%m %H:%M") }}{% else %}—{% endif %}</td>
+      </tr>
+      {% else %}
+      <tr><td colspan="5">Aucune semaine.</td></tr>
+      {% endfor %}
+      </tbody>
+    </table>
+    </div>
+  </section>
+
+  <section class="panel">
+    <h2>Journal du compte</h2>
+    {% include "_admin_logs.html" %}
+  </section>
+
+  <section class="panel admin-danger">
+    <h2>Supprimer le compte</h2>
+    <p>Résilie l'abonnement Stripe s'il y en a un, puis efface le compte, ses semaines et ses appareils. C'est définitif.</p>
+    <button type="button" class="danger" data-action="delete" data-confirm="Supprimer définitivement le compte n° {{ u.id }} ? L'abonnement Stripe sera résilié.">Supprimer le compte</button>
+  </section>
+</div>
+{% endblock %}
+{% block scripts %}<script src="/static/admin.js"></script>{% endblock %}
