@@ -336,3 +336,17 @@ def test_dashboard_lets_user_answer_without_notification_buttons(env, monkeypatc
     r = web.post("/api/weeks/confirm", json={"token": token})
     assert r.status_code == 200 and r.json()["state"] == "done" and len(fake.payments) == 1
     assert 'id="pay-week"' not in web.get("/dashboard").text
+
+
+def test_unexpected_error_at_connect_is_reported_not_500(env, monkeypatch):
+    from app.db import AuditLog
+    fake, push, web = env
+    def boom(client, plate):
+        raise KeyError("ratePolicyId")               # réponse PayByPhone d'une forme inattendue
+    monkeypatch.setattr("app.web.pbp.discover", boom)
+    r = connect(web)
+    assert r.status_code == 502 and "prévenue" in r.json()["detail"]
+    with SessionLocal() as db:
+        e = db.execute(select(AuditLog).where(AuditLog.event == "connect_error")).scalar_one()
+        assert "KeyError" in e.detail and "détection" in e.detail
+        assert db.execute(select(User)).first() is None

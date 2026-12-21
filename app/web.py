@@ -237,43 +237,60 @@ def connect(body: ConnectIn, request: Request, db=Depends(get_db)):
     if settings.demo_password and body.login.strip().lower() == "demo":
         return _connect_demo(body, request, db, device_key)
 
-    lh = login_hash(body.login)
+    step = "connexion"
     try:
-        tokens = pbp.login_with_password(body.login.strip(), body.password)
-    except pbp.PbpError as e:
-        raise HTTPException(400, str(e))
-    finally:
-        body.password = ""                         # le mot de passe n'est plus nécessaire
+        lh = login_hash(body.login)
+        try:
+            tokens = pbp.login_with_password(body.login.strip(), body.password)
+        except pbp.PbpError as e:
+            raise HTTPException(400, str(e))
+        finally:
+            body.password = ""                         # le mot de passe n'est plus nécessaire
 
-    try:
-        setup = pbp.discover(pbp.Client(tokens), body.plate)
-    except pbp.PbpError as e:
-        raise HTTPException(400, str(e))
+        step = "détection du véhicule, du tarif et de la carte"
+        try:
+            setup = pbp.discover(pbp.Client(tokens), body.plate)
+        except pbp.PbpError as e:
+            raise HTTPException(400, str(e))
 
-    sealed = seal(tokens.refresh_token, lh, device_key)
-    del tokens, device_key
+        step = "enregistrement du compte"
+        sealed = seal(tokens.refresh_token, lh, device_key)
+        del tokens, device_key
 
-    user = db.execute(select(User).where(User.login_hash == lh)).scalar_one_or_none()
-    if user is None:
-        user = User(login_hash=lh)
-        db.add(user)
-    user.mode, user.status, user.last_error = body.mode, "active", ""
-    user.free_access = billing.is_free_login(body.login)      # bêta : liste FREE_ACCOUNTS
-    user.terms_version, user.terms_accepted_at = settings.terms_version, utcnow()
-    user.plate, user.location_id = setup.plate, setup.location_id
-    user.rate_policy_id, user.rate_name = setup.rate_policy_id, setup.rate_name
-    user.payment_account_id, user.card_label = setup.payment_account_id, setup.card_label
-    user.other_locations = setup.other_locations
-    user.token_ciphertext, user.wrapped_dek, user.device_layer = sealed.ciphertext, sealed.wrapped_dek, sealed.device_layer
-    db.flush()
-    if body.mode == "max":
-        # La clé d'appareil a changé : les autres appareils ne pourraient plus confirmer
-        for s in list(user.push_subscriptions):
-            db.delete(s)
+        user = db.execute(select(User).where(User.login_hash == lh)).scalar_one_or_none()
+        if user is None:
+            user = User(login_hash=lh)
+            db.add(user)
+        user.mode, user.status, user.last_error = body.mode, "active", ""
+        user.free_access = billing.is_free_login(body.login)      # bêta : liste FREE_ACCOUNTS
+        user.terms_version, user.terms_accepted_at = settings.terms_version, utcnow()
+        user.plate, user.location_id = setup.plate, setup.location_id
+        user.rate_policy_id, user.rate_name = setup.rate_policy_id, setup.rate_name[:100]
+        user.payment_account_id, user.card_label = setup.payment_account_id, setup.card_label[:40]
+        user.other_locations = setup.other_locations
+        user.token_ciphertext, user.wrapped_dek, user.device_layer = sealed.ciphertext, sealed.wrapped_dek, sealed.device_layer
         db.flush()
-    _save_push(db, user, body.push)
-    audit(db, user.id, "connect", f"mode={body.mode}")
-    db.commit()
+        if body.mode == "max":
+            # La clé d'appareil a changé : les autres appareils ne pourraient plus confirmer
+            for s in list(user.push_subscriptions):
+                db.delete(s)
+            db.flush()
+        _save_push(db, user, body.push)
+        audit(db, user.id, "connect", f"mode={body.mode}")
+        db.commit()
+
+    except HTTPException:
+        raise
+    except Exception as e:                    # erreur imprévue : jamais de 500 muet
+        db.rollback()
+        log.exception("connexion échouée à l'étape « %s »", step)
+        audit(db, None, "connect_error", f"{step} : {type(e).__name__}")
+        db.commit()
+        alert.operator(db, "connect_error", "Connexion d'un utilisateur en échec",
+                       f"Étape « {step} » : {type(e).__name__}. Détail dans les logs Render.",
+                       every=timedelta(minutes=30))
+        raise HTTPException(502, "La connexion à PayByPhone a échoué de façon inattendue. "
+                                 "L'éditrice du service est prévenue ; réessaie un peu plus tard.")
 
     request.session.clear()
     request.session["uid"] = user.id
