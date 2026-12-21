@@ -49,6 +49,8 @@ def test_admin_sees_and_manages_users(env, monkeypatch):  # noqa: F811
     c = admin_client(monkeypatch)
     home = c.get("/admin")
     assert user().plate in home.text and "Journal" in home.text
+    assert 'href="/admin"' in c.get("/fonctionnement").text            # lien « Admin » une fois connectée
+    assert 'href="/admin"' not in web.get("/fonctionnement").text       # invisible pour les autres
     detail = c.get(f"/admin/utilisateur/{uid}")
     assert detail.status_code == 200 and "Offrir l'accès bêta" in detail.text
 

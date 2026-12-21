@@ -6,6 +6,7 @@ Le mot de passe PayByPhone ne fait que traverser /api/connect : il sert à obten
 puis la variable est supprimée. Il n'est jamais écrit en base ni dans les logs.
 """
 import hmac
+import time
 import logging
 from contextlib import asynccontextmanager
 from datetime import date, datetime, timedelta, timezone
@@ -59,7 +60,8 @@ templates.env.globals["op"] = settings
 
 
 def page(request: Request, name: str, ctx: dict | None = None, page_id: str = ""):
-    base = {"logged_in": bool(request.session.get("uid")), "page": page_id}
+    base = {"logged_in": bool(request.session.get("uid")), "page": page_id,
+            "is_admin": request.session.get("admin_until", 0) > time.time()}
     return templates.TemplateResponse(request, name, {**base, **(ctx or {})})
 
 
