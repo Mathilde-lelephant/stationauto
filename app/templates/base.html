@@ -15,6 +15,7 @@
 <title>{% block title %}{{ op.service_name }}{% endblock %}</title>
 </head>
 <body>
+<a class="skip-link" href="#contenu">Aller au contenu</a>
 <header class="topbar">
   <div class="wrap">
     <a class="brand" href="/" aria-label="{{ op.service_name }}, accueil"><span class="brand-p" aria-hidden="true">P</span><span class="brand-name">{{ op.service_name }}</span></a>
@@ -27,7 +28,7 @@
   </div>
 </header>
 
-<main>
+<main id="contenu" tabindex="-1">
   <div class="wrap">
     <div id="install" class="install" hidden>
       <img src="/static/icon-192.png" alt="" width="44" height="44">

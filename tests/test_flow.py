@@ -91,6 +91,13 @@ def test_csrf_and_headers(env):
     assert "frame-ancestors 'none'" in h["content-security-policy"] and h["x-frame-options"] == "DENY"
 
 
+
+def test_skip_link_to_main_content(env):
+    _, _, web = env
+    for path in ("/", "/fonctionnement"):
+        html = web.get(path).text
+        assert '<a class="skip-link" href="#contenu">' in html and '<main id="contenu"' in html
+
 # ---------------------------------------------------------------- mode automatique
 def test_auto_week_default_payment(env):
     fake, push, web = env
